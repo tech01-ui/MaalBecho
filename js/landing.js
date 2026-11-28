@@ -78,3 +78,21 @@
     next.classList.add('on'); next.removeAttribute('aria-hidden');
   }, 1500);
 })();
+
+// Sticky mobile CTA: show after the hero button scrolls out of view, hide while the form is on screen
+(function () {
+  var cta = document.getElementById('stickyCta'), hero = document.querySelector('.hero .btns .btn'), hdr = document.querySelector('.hdr'), form = document.getElementById('apply');
+  if (!cta || !hero) return;
+  function upd() {
+    var vh = window.innerHeight;
+    var pastHero = hero.getBoundingClientRect().bottom < (hdr ? hdr.offsetHeight : 0);
+    var inForm = form ? form.getBoundingClientRect().top < vh * 0.6 : false;
+    var on = pastHero && !inForm;
+    cta.classList.toggle('show', on);
+    cta.setAttribute('aria-hidden', on ? 'false' : 'true');
+    cta.tabIndex = on ? 0 : -1;
+  }
+  window.addEventListener('scroll', upd, { passive: true });
+  window.addEventListener('resize', upd);
+  upd();
+})();
