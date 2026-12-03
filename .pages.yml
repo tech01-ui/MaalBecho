@@ -1,0 +1,112 @@
+# Pages CMS config: the blog panel at https://app.pagescms.org (sign in with GitHub, pick this repo).
+# Saving a post commits to `main`; GitHub Actions then builds the pages and deploys the site (about 1-2 minutes).
+
+media:
+  input: assets/uploads
+  output: /assets/uploads
+  categories: [image]
+
+content:
+  - name: posts
+    label: Blog posts
+    type: collection
+    path: content/blog
+    filename: "{year}-{month}-{day}-{primary}.md"
+    exclude: [".gitkeep"]
+    view:
+      fields: [title, date, draft]
+      primary: title
+      sort: [date]
+      default:
+        sort: date
+        order: desc
+    fields:
+      - name: title
+        label: Title
+        type: string
+        required: true
+        description: "The page heading. Aim for 50-65 characters and include the main topic words."
+      - name: draft
+        label: Draft (do not publish yet)
+        type: boolean
+        default: true
+        description: "Turn OFF when the post is ready to go live."
+      - name: date
+        label: Publish date
+        type: date
+        required: true
+      - name: author
+        label: Author
+        type: string
+        default: Maalbecho Team
+      - name: excerpt
+        label: Short summary
+        type: text
+        required: true
+        options: { maxlength: 160 }
+        description: "1-2 sentences shown on the blog list and in Google results (up to 160 characters)."
+      - name: cover
+        label: Cover image
+        type: image
+        description: "Landscape works best (16:9, e.g. 1600x900). Large photos are resized automatically."
+      - name: cover_alt
+        label: Cover image description
+        type: string
+        description: "Describe the image in a few words. Helps SEO and screen readers."
+      - name: tags
+        label: Topics
+        type: string
+        list: true
+        description: "1-3 topics, e.g. Distribution, Growth, Digital marketing."
+      - name: body
+        label: Article
+        type: rich-text
+        required: true
+        description: "Use Heading 2 for main sections and Heading 3 for sub-sections. Do not use Heading 1."
+      - name: seo_title
+        label: "SEO title (optional)"
+        type: string
+        description: "Leave blank to use the title. Best under 60 characters."
+      - name: seo_description
+        label: "SEO description (optional)"
+        type: text
+        options: { maxlength: 160 }
+        description: "Leave blank to use the short summary."
+      - name: updated
+        label: "Last updated (optional)"
+        type: date
+      - name: slug
+        label: "URL ending (optional)"
+        type: string
+        description: "Leave blank to build it from the title. Do not change after publishing."
+
+  - name: case_studies
+    label: Case studies
+    type: collection
+    path: content/case-studies
+    filename: "{primary}.md"
+    view:
+      fields: [title, industry, order]
+      primary: title
+      sort: [order]
+    fields:
+      - { name: title, label: Client name, type: string, required: true }
+      - { name: headline, label: Page headline, type: string, required: true }
+      - { name: industry, label: What the client does, type: string, required: true }
+      - { name: summary, label: Short summary, type: text, required: true, options: { maxlength: 200 } }
+      - { name: order, label: Display order (1 = first), type: number, default: 10 }
+      - { name: cover, label: Cover image, type: image, required: true }
+      - { name: cover_alt, label: Cover image description, type: string }
+      - { name: pdf, label: Case study PDF (downloaded after the form), type: file, description: "Upload to assets/case-studies for a clean URL." }
+      - { name: services, label: Services provided, type: string, list: true }
+      - name: stats
+        label: Key numbers (up to 4)
+        type: object
+        list: true
+        fields:
+          - { name: value, label: Number, type: string }
+          - { name: label, label: What it measures, type: string }
+      - { name: body, label: Story, type: rich-text }
+      - { name: seo_title, label: SEO title (optional), type: string }
+      - { name: seo_description, label: SEO description (optional), type: text, options: { maxlength: 160 } }
+      - { name: slug, label: URL ending (optional), type: string }

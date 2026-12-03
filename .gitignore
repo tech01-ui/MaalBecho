@@ -9,3 +9,6 @@
 .claude/
 .vscode/
 *.log
+
+# Build tooling
+node_modules/

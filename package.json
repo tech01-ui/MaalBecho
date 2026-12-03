@@ -1,0 +1,18 @@
+{
+  "name": "maalbecho-site",
+  "private": true,
+  "type": "module",
+  "description": "Static build for maalbecho.com: blog and case-study pages from Markdown in content/.",
+  "scripts": {
+    "build": "node build/build.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "gray-matter": "4.0.3",
+    "marked": "15.0.12",
+    "sanitize-html": "2.17.0",
+    "sharp": "0.34.2"
+  }
+}
