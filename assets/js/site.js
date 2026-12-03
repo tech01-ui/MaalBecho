@@ -4,6 +4,16 @@
 
   var yr = document.getElementById('year'); if (yr) yr.textContent = new Date().getFullYear();
 
+  // Mobile menu.
+  var mb = document.querySelector('.menu-btn'), nav = document.getElementById('navlinks');
+  if (mb && nav) {
+    function setMenu(o) { nav.classList.toggle('open', o); mb.setAttribute('aria-expanded', o ? 'true' : 'false'); }
+    mb.addEventListener('click', function () { setMenu(!nav.classList.contains('open')); });
+    nav.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
+    document.addEventListener('click', function (e) { if (!e.target.closest('header')) setMenu(false); });
+  }
+
   // Hide the mobile "Discuss my business" bar while the enquiry form is on screen.
   var form = document.getElementById('enquire');
   if (form && 'IntersectionObserver' in window) {

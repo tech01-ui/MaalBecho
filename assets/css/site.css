@@ -81,7 +81,7 @@ footer{padding:45px 0;background:#0c1d2c;color:#b9c9d4;font-size:13px}
 .footergrid{display:flex;justify-content:space-between;gap:40px}
 .mobile-cta{display:none}
 a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #ed8136;outline-offset:4px}
-@media(max-width:850px){.hero-grid,.two{grid-template-columns:1fr;gap:35px}.grid3{grid-template-columns:1fr}.navlinks a:not(.btn){display:none}.hero{padding:55px 0 35px}.hero-art{max-width:550px}.proofline{gap:14px}.wrap{padding:0 22px}section{padding:58px 0}.form-shell{padding:24px}.footergrid{flex-direction:column}.navlinks .btn{font-size:12px;padding:11px 13px}}
+@media(max-width:850px){.hero-grid,.two{grid-template-columns:1fr;gap:35px}.grid3{grid-template-columns:1fr}.hero{padding:55px 0 35px}.hero-art{max-width:550px}.proofline{gap:14px}.wrap{padding:0 22px}section{padding:58px 0}.form-shell{padding:24px}.footergrid{flex-direction:column}}
 @media(max-width:560px){h1{letter-spacing:-1.4px}.form-grid{grid-template-columns:1fr}.full{grid-column:auto}.mobile-cta{display:block;position:fixed;bottom:0;left:0;right:0;padding:10px 18px;background:#fffffff5;border-top:1px solid var(--line);z-index:30}.mobile-cta .btn{width:100%}body{padding-bottom:75px}.form-visible .mobile-cta{display:none}.nav{gap:10px}.brand small{font-size:9px}.hero-art{padding:26px}.form-actions{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
 .logo{font-family:Archivo,Arial,sans-serif;font-weight:900;font-stretch:115%;font-size:30px;letter-spacing:-.02em;line-height:1.1;white-space:nowrap}
@@ -216,6 +216,33 @@ img{max-width:100%;height:auto}
 .cs-mobile-bar{display:block;position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#fffffff5;border-top:1px solid var(--line);z-index:30}
 .cs-mobile-bar .btn{width:100%}body.has-cs-bar{padding-bottom:80px}.has-cs-bar .mobile-cta{display:none}}
 @media(prefers-reduced-motion:reduce){.cs-modal[open]{animation:none}.post-card{transition:none}}
-@media(max-width:850px){.navlinks{gap:14px}.navlinks a.keep{display:inline}}
 .cs-hero{background:linear-gradient(var(--cream) 55%,#fff 55%);padding:44px 0 0}
 .cs-cover{border-radius:16px;margin-top:0;box-shadow:0 20px 60px #12283d1f}
+
+/* ---------- Mobile menu ---------- */
+.menu-btn{display:none;width:44px;height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer}
+.menu-btn span{display:block;width:20px;height:2px;background:var(--navy);border-radius:2px;transition:transform .2s,opacity .2s}
+.menu-btn[aria-expanded="true"] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.menu-btn[aria-expanded="true"] span:nth-child(2){opacity:0}
+.menu-btn[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+@media(max-width:850px){
+.nav{padding-top:12px;padding-bottom:12px}
+.menu-btn{display:flex}
+.navlinks{display:none;position:absolute;left:0;right:0;top:100%;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 18px 30px #12283d14;flex-direction:column;align-items:stretch;gap:0;padding:8px 22px 22px;font-size:17px}
+.navlinks.open{display:flex}
+.navlinks a:not(.btn){padding:14px 2px;border-bottom:1px solid var(--line)}
+.navlinks .btn{margin-top:16px;padding:15px 20px;font-size:15px}
+.brand small{display:none}
+}
+/* Case-study cards: same look as the home page cards, sharp full-width image */
+.case-card{padding:0;overflow:hidden;display:flex;flex-direction:column;position:relative;transition:transform .2s,box-shadow .2s}
+.case-card:hover{transform:translateY(-3px);box-shadow:0 14px 34px #12283d14}
+.case-card .ph{aspect-ratio:16/10;background:var(--cream);overflow:hidden;border-bottom:1px solid var(--line)}
+.case-card .ph img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.case-card .body{padding:24px 26px 28px;display:flex;flex-direction:column;flex:1}
+.case-card h2,.case-card h3{font-size:22px;margin:0 0 6px}
+.case-card h2 a{text-decoration:none}
+.case-card h2 a:after{content:'';position:absolute;inset:0}
+.case-card h4{margin:0 0 12px;font-size:14px;color:var(--muted);font-weight:600}
+.case-card p{color:var(--muted);font-size:15px;margin:0 0 16px}
+.case-card .text-link{margin-top:auto}

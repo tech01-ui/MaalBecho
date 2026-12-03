@@ -36,7 +36,7 @@ ${jsonld.map(o => `<script type="application/ld+json">${json(o)}</script>`).join
 }
 
 const header = active => `<a class="skip" href="#main">Skip to content</a>
-<header><div class="wrap nav"><a class="brand" href="/" aria-label="${NAME} home"><div class="logo">maalbecho<span>.</span></div><small>Your growth, our engine.</small></a><nav class="navlinks" aria-label="Main navigation"><a href="/#who">Who we help</a><a href="/#approach">Why ${NAME}</a><a href="/case-studies/"${active === 'cases' ? ' aria-current="page"' : ''}>Case studies</a><a class="keep" href="/blog/"${active === 'blog' ? ' aria-current="page"' : ''}>Blog</a><a class="btn" href="/#enquire">Discuss my business ↗</a></nav></div></header>`;
+<header><div class="wrap nav"><a class="brand" href="/" aria-label="${NAME} home"><div class="logo">maalbecho<span>.</span></div><small>Your growth, our engine.</small></a><button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navlinks"><span></span><span></span><span></span></button><nav class="navlinks" id="navlinks" aria-label="Main navigation"><a href="/#who">Who we help</a><a href="/#approach">Why ${NAME}</a><a href="/case-studies/"${active === 'cases' ? ' aria-current="page"' : ''}>Case studies</a><a href="/blog/"${active === 'blog' ? ' aria-current="page"' : ''}>Blog</a><a class="btn" href="/#enquire">Discuss my business ↗</a></nav></div></header>`;
 
 const footer = `<footer><div class="wrap footergrid"><div><div class="logo" style="color:white">maalbecho<span>.</span></div><p>Your growth, our engine.</p><p>Sales growth for manufacturers, distributors &amp; wholesalers.</p></div><div><ul class="footerlinks"><li><a href="/case-studies/">Case studies</a></li><li><a href="/blog/">Blog</a></li><li><a href="/privacy.html">Privacy Policy</a></li></ul><p>© <span id="year">${new Date().getFullYear()}</span> ${NAME}</p></div></div></footer>
 <div class="mobile-cta"><a class="btn" href="/#enquire">Discuss my business ↗</a></div>`;
@@ -115,7 +115,7 @@ export function feed(posts) {
 
 // ---------- Case studies ----------
 function caseCard(cs) {
-  return `<article class="card case post-card"><div class="ph">${cs.cardImg}</div><div class="body"><ul class="tags">${cs.services.slice(0, 3).map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ul><h2><a href="${cs.url}" data-case="${cs.slug}">${esc(cs.title)}</a></h2><p>${esc(cs.industry)}</p><p>${esc(trim(cs.summary, 150))}</p><span class="text-link" aria-hidden="true">Read case study →</span></div></article>`;
+  return `<article class="card case-card"><div class="ph">${cs.cardImg}</div><div class="body"><ul class="tags">${cs.services.slice(0, 3).map(x => `<li><span>${esc(x)}</span></li>`).join('')}</ul><h2><a href="${cs.url}" data-case="${cs.slug}">${esc(cs.title)}</a></h2><h4>${esc(cs.industry)}</h4><p>${esc(trim(cs.summary, 150))}</p><span class="text-link" aria-hidden="true">Read case study →</span></div></article>`;
 }
 
 export function caseIndex({ cases }) {
