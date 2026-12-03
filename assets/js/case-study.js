@@ -4,7 +4,7 @@
   'use strict';
   // Same Apps Script web app that the landing page uses. It must accept POST JSON (text/plain) and
   // answer {"success":true}. See docs in the project notes for the columns to add.
-  var ENDPOINT = 'https://script.google.com/macros/s/AKfycby0zCvwLrOIrfZFXBqEAA3aI68t4S6CMzEkhTKKBRzBnpFyE9Zhbukj9zABw4B84n6Y/exec';
+  var ENDPOINT = 'https://script.google.com/macros/s/AKfycbz9HTyJ1gx512O1jJMbB8gWSrENeSufOmzdLSxn5EX1U0ErBospHepGQqSIuwMR2HK4/exec';
   var STORE = 'mb_cs_lead';
 
   var dlg = document.getElementById('csModal');
