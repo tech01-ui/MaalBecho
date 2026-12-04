@@ -246,3 +246,5 @@ img{max-width:100%;height:auto}
 .case-card h4{margin:0 0 12px;font-size:14px;color:var(--muted);font-weight:600}
 .case-card p{color:var(--muted);font-size:15px;margin:0 0 16px}
 .case-card .text-link{margin-top:auto}
+
+footer p a{color:#f9b17b;text-decoration:none}footer p a:hover{text-decoration:underline}

@@ -16,7 +16,7 @@ node -v        # should print v22.x
 ```bash
 sudo mkdir -p /var/www/maalbecho/data/uploads
 sudo chown -R deploy:deploy /var/www/maalbecho/data
-sudo chmod 750 /var/www/maalbecho/data
+sudo chmod 751 /var/www/maalbecho/data   # others may pass through (to reach uploads/) but not list it
 sudo chmod o+x /var/www/maalbecho          # lets nginx reach data/uploads
 sudo chmod -R o+rX /var/www/maalbecho/data/uploads
 ```
@@ -25,8 +25,9 @@ sudo chmod -R o+rX /var/www/maalbecho/data/uploads
 ```bash
 cd /var/www/maalbecho
 git fetch origin main && git checkout main && git pull   # or just run the first deploy later
-npm ci --omit=dev
+sudo -u deploy npm ci --omit=dev
 ```
+Run npm as `deploy`, not root: a root-owned `node_modules` makes the Action's `npm ci` fail.
 (If the code is not on the server yet, do this step after the first push; the GitHub Action also runs `npm ci --omit=dev`.)
 
 ## 4. Settings file (secrets stay on the server, never in git)
@@ -72,11 +73,12 @@ sudo nginx -t && sudo systemctl reload nginx
 ## 8. Create the logins
 ```bash
 cd /var/www/maalbecho
-node server/cli.mjs create-user you@yourcompany.com "Your Name" admin
-node server/cli.mjs create-user writer@yourcompany.com "Writer Name" writer
+sudo -u deploy node server/cli.mjs create-user you@yourcompany.com "Your Name" admin
+sudo -u deploy node server/cli.mjs create-user writer@yourcompany.com "Writer Name" writer
 ```
+Always run `cli.mjs` as `deploy`. If you run it as root, SQLite can leave root-owned `blog.sqlite-wal`/`-shm` files, and then the service can no longer save posts.
 Each command prints a temporary password. Open `https://maalbecho.com/admin/`, log in, then change it under **Account**.
-Forgot a password: `node server/cli.mjs reset-password <email>`. Other commands: `list-users`.
+Forgot a password: `sudo -u deploy node server/cli.mjs reset-password <email>`. Other commands: `list-users`.
 Admins can also add and disable people in the panel (**Users**).
 
 ## 9. Nightly backup
