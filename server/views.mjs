@@ -1,0 +1,111 @@
+// Admin panel HTML (server-rendered, no template engine). No inline scripts: admin.js reads data-attributes.
+import { esc } from '../build/templates.mjs';
+
+const fmt = d => (d ? new Date(d.replace(' ', 'T') + (d.length > 10 ? 'Z' : '')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '');
+const csrfField = t => `<input type="hidden" name="_csrf" value="${esc(t)}">`;
+
+function layout({ title, body, user, csrf, active = '' }) {
+  const nav = user ? `<nav class="an" aria-label="Admin">
+    <a href="/admin/"${active === 'posts' ? ' aria-current="page"' : ''}>Posts</a>
+    <a href="/admin/posts/new"${active === 'new' ? ' aria-current="page"' : ''}>New post</a>
+    ${user.role === 'admin' ? `<a href="/admin/users"${active === 'users' ? ' aria-current="page"' : ''}>Users</a>` : ''}
+    <a href="/admin/account"${active === 'account' ? ' aria-current="page"' : ''}>Account</a>
+    <a href="/blog/" target="_blank" rel="noopener">View blog ↗</a>
+    <form method="post" action="/admin/logout" class="inline">${csrfField(csrf)}<button type="submit" class="linklike">Log out (${esc(user.name)})</button></form>
+  </nav>` : '';
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>${esc(title)} | Maalbecho admin</title>
+<link rel="icon" type="image/svg+xml" href="/lp/favicon.svg">
+<link rel="stylesheet" href="/admin/assets/admin.css"></head><body>
+<header class="ah"><a class="logo" href="/admin/">maalbecho<span>.</span> <small>blog admin</small></a>${nav}</header>
+<main class="am">${body}</main></body></html>`;
+}
+const flash = (f) => (f ? `<div class="flash ${f.type || 'ok'}" role="status">${esc(f.text)}</div>` : '');
+const errList = e => (e && e.length ? `<div class="flash err" role="alert"><strong>Please fix:</strong><ul>${e.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '');
+
+export function login({ error, token }) {
+  return layout({ title: 'Log in', body: `<div class="card login"><h1>Log in</h1>
+${error ? `<div class="flash err" role="alert">${esc(error)}</div>` : ''}
+<form method="post" action="/admin/login"><input type="hidden" name="_lt" value="${esc(token)}">
+<label>Email<input name="email" type="email" autocomplete="username" required autofocus></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+<button class="btn" type="submit">Log in</button></form></div>` });
+}
+
+export function postsList({ rows, q, status, user, csrf, msg }) {
+  const body = `${flash(msg)}<div class="bar"><h1>Posts</h1><a class="btn" href="/admin/posts/new">+ New post</a></div>
+<form class="filters" method="get" action="/admin/"><input name="q" value="${esc(q)}" placeholder="Search title or URL" aria-label="Search">
+<select name="status" aria-label="Status"><option value="">All</option><option value="published"${status === 'published' ? ' selected' : ''}>Published</option><option value="draft"${status === 'draft' ? ' selected' : ''}>Drafts</option></select>
+<button class="btn ghost" type="submit">Filter</button></form>
+${rows.length ? `<div class="tw"><table><thead><tr><th>Title</th><th>Status</th><th>Publish date</th><th>Author</th><th>Updated</th><th></th></tr></thead><tbody>
+${rows.map(r => `<tr><td><a href="/admin/posts/${r.id}/edit"><strong>${esc(r.title)}</strong></a><br><small>/blog/${esc(r.slug)}/</small></td>
+<td><span class="badge ${r.status}">${r.status === 'published' ? 'Published' : 'Draft'}</span></td><td>${esc(fmt(r.published_at))}</td><td>${esc(r.author_name)}</td><td>${esc(fmt(r.updated_at))}</td>
+<td class="act"><a href="/admin/posts/${r.id}/edit">Edit</a>${r.status === 'published' ? ` <a href="/blog/${esc(r.slug)}/" target="_blank" rel="noopener">View</a>` : ` <a href="/admin/preview/${r.id}" target="_blank" rel="noopener">Preview</a>`}
+<form method="post" action="/admin/posts/${r.id}/delete" class="inline" data-confirm="Delete “${esc(r.title)}”? This cannot be undone.">${csrfField(csrf)}<button type="submit" class="linklike danger">Delete</button></form></td></tr>`).join('')}
+</tbody></table></div>` : `<div class="card empty"><p>No posts found.</p><a class="btn" href="/admin/posts/new">Write your first post</a></div>`}`;
+  return layout({ title: 'Posts', body, user, csrf, active: 'posts' });
+}
+
+export function editor({ post, errors, user, csrf, isNew, msg }) {
+  const p = post;
+  const body = `${flash(msg)}${errList(errors)}
+<form id="postForm" method="post" action="${isNew ? '/admin/posts' : `/admin/posts/${p.id}`}" class="editor" data-csrf="${esc(csrf)}" novalidate>${csrfField(csrf)}
+<div class="bar"><h1>${isNew ? 'New post' : 'Edit post'}</h1>
+ <div class="btns"><button class="btn ghost" type="submit" name="action" value="draft">Save draft</button>
+ <button class="btn" type="submit" name="action" value="publish">${p.status === 'published' ? 'Update post' : 'Publish'}</button>
+ ${isNew ? '' : `<a class="btn ghost" href="/admin/preview/${p.id}" target="_blank" rel="noopener">Preview</a>`}</div></div>
+<div class="grid">
+ <div class="main">
+  <label>Title<input id="title" name="title" value="${esc(p.title)}" maxlength="120" required placeholder="e.g. How to find new distributors in India"></label>
+  <label>URL ending<input id="slug" name="slug" value="${esc(p.slug)}" maxlength="80" placeholder="auto from title"><small id="slugHint">maalbecho.com/blog/<b>${esc(p.slug || 'your-title')}</b>/</small></label>
+  <label>Short summary <small id="exCount" class="count"></small><textarea id="excerpt" name="excerpt" rows="3" maxlength="200" placeholder="1–2 sentences shown on the blog list and in Google results (about 150 characters).">${esc(p.excerpt)}</textarea></label>
+  <div class="field"><span class="lbl">Article</span><div id="editor" aria-label="Article body"></div>
+   <textarea id="initialBody" hidden>${esc(p.body_html)}</textarea><input type="hidden" id="bodyHtml" name="body_html"></div>
+ </div>
+ <aside class="side">
+  <div class="card"><h2>Publishing</h2>
+   <label>Publish date<input type="date" name="published_at" value="${esc((p.published_at || '').slice(0, 10))}" required></label>
+   <p class="muted">Status: <span class="badge ${p.status}">${p.status === 'published' ? 'Published' : 'Draft'}</span><br>A future date schedules the post.</p></div>
+  <div class="card"><h2>Cover image</h2>
+   <input type="hidden" id="coverPath" name="cover_path" value="${esc(p.cover_path)}">
+   <div id="coverBox" class="cover"${p.cover_path ? '' : ' hidden'}><img id="coverImg" alt="" src="${esc(p.cover_path)}"><button type="button" id="coverRemove" class="linklike danger">Remove</button></div>
+   <input type="file" id="coverFile" accept="image/jpeg,image/png,image/webp,image/gif">
+   <small class="muted">Landscape works best (16:9, e.g. 1600×900). JPG, PNG, WebP or GIF, up to 10 MB.</small>
+   <label>Image description<input name="cover_alt" value="${esc(p.cover_alt)}" maxlength="140" placeholder="Describe the image in a few words"></label></div>
+  <div class="card"><h2>Topics</h2><label class="sr">Topics<input name="tags" value="${esc((p.tags || []).join(', '))}" placeholder="Distribution, Growth"></label><small class="muted">1–3 topics, separated by commas.</small></div>
+  <details class="card"><summary><h2>SEO (optional)</h2></summary>
+   <label>SEO title <small id="stCount" class="count"></small><input id="seoTitle" name="seo_title" value="${esc(p.seo_title)}" maxlength="70" placeholder="Leave blank to use the title"></label>
+   <label>SEO description <small id="sdCount" class="count"></small><textarea id="seoDesc" name="seo_description" rows="3" maxlength="200" placeholder="Leave blank to use the short summary">${esc(p.seo_description)}</textarea></label>
+   <div class="serp" id="serp" aria-hidden="true"><div class="u">maalbecho.com › blog › <span id="serpSlug"></span></div><div class="t" id="serpTitle"></div><div class="d" id="serpDesc"></div></div></details>
+ </aside>
+</div></form>
+<script src="/admin/assets/quill/quill.js"></script><script src="/admin/assets/admin.js"></script>`;
+  return layout({ title: isNew ? 'New post' : 'Edit post', body, user, csrf, active: isNew ? 'new' : 'posts' }).replace('<link rel="stylesheet" href="/admin/assets/admin.css">', '<link rel="stylesheet" href="/admin/assets/quill/quill.snow.css"><link rel="stylesheet" href="/admin/assets/admin.css">');
+}
+
+export function usersPage({ list, user, csrf, msg }) {
+  const body = `${flash(msg)}<div class="bar"><h1>Users</h1></div>
+<div class="tw"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>
+${list.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${u.role}</td><td><span class="badge ${u.active ? 'published' : 'draft'}">${u.active ? 'Active' : 'Disabled'}</span></td>
+<td class="act"><form method="post" action="/admin/users/${u.id}/reset" class="inline" data-confirm="Create a new temporary password for ${esc(u.name)}?">${csrfField(csrf)}<button class="linklike" type="submit">Reset password</button></form>
+${u.id === user.id ? '' : `<form method="post" action="/admin/users/${u.id}/toggle" class="inline">${csrfField(csrf)}<button class="linklike ${u.active ? 'danger' : ''}" type="submit">${u.active ? 'Disable' : 'Enable'}</button></form>`}</td></tr>`).join('')}
+</tbody></table></div>
+<div class="card" style="max-width:520px"><h2>Add a user</h2><form method="post" action="/admin/users">${csrfField(csrf)}
+<label>Name<input name="name" required maxlength="80"></label><label>Email<input type="email" name="email" required></label>
+<label>Role<select name="role"><option value="writer">Writer (posts only)</option><option value="admin">Admin (also users and backup)</option></select></label>
+<button class="btn" type="submit">Create user</button><p class="muted">A temporary password is shown once. Ask them to change it under Account.</p></form></div>
+<div class="card" style="max-width:520px"><h2>Backup</h2><p class="muted">Download a copy of the blog database. Images are in the <code>data/uploads</code> folder on the server.</p><a class="btn ghost" href="/admin/backup">Download database backup</a></div>`;
+  return layout({ title: 'Users', body, user, csrf, active: 'users' });
+}
+
+export function accountPage({ user, csrf, msg, errors }) {
+  const body = `${flash(msg)}${errList(errors)}<div class="bar"><h1>Account</h1></div>
+<div class="card" style="max-width:520px"><p><strong>${esc(user.name)}</strong><br>${esc(user.email)} · ${user.role}</p>
+<h2>Change password</h2><form method="post" action="/admin/account/password">${csrfField(csrf)}
+<label>Current password<input type="password" name="current" autocomplete="current-password" required></label>
+<label>New password (10+ characters)<input type="password" name="next" autocomplete="new-password" minlength="10" required></label>
+<button class="btn" type="submit">Change password</button></form></div>`;
+  return layout({ title: 'Account', body, user, csrf, active: 'account' });
+}
+
+export const message = (title, text) => layout({ title, body: `<div class="card login"><h1>${esc(title)}</h1><p>${esc(text)}</p><a class="btn" href="/admin/">Back to posts</a></div>` });

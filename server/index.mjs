@@ -1,0 +1,235 @@
+// Maalbecho blog server: public blog pages (from SQLite) + admin panel. Run behind nginx.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import express from 'express';
+import multer from 'multer';
+import { ROOT, PORT, HOST, UPLOAD_DIR, DATA_DIR } from './config.mjs';
+import { posts, users, redirects, sessions, backupTo, todayIST } from './db.mjs';
+import * as A from './auth.mjs';
+import * as R from './render.mjs';
+import * as V from './views.mjs';
+import { saveUpload, MAX_BYTES } from './images.mjs';
+import { sanitize, slugify, plainText } from '../build/lib/content.mjs';
+import { seedIfEmpty } from './seed.mjs';
+
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
+  if (req.path.startsWith('/admin')) {
+    res.set({
+      'X-Robots-Tag': 'noindex, nofollow', 'X-Frame-Options': 'DENY', 'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'",
+    });
+  }
+  next();
+});
+
+// ---------- Static: uploads (nginx normally serves these directly) ----------
+app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '365d', immutable: true, index: false, dotfiles: 'ignore' }));
+
+// ---------- Public blog ----------
+function send(req, res, body, type = 'text/html; charset=utf-8', status = 200) {
+  if (status === 200) {
+    const tag = R.etag(body);
+    res.set({ ETag: tag, 'Cache-Control': 'public, max-age=300' });
+    if (req.headers['if-none-match'] === tag) return res.status(304).end();
+  } else res.set('Cache-Control', 'no-store');
+  res.status(status).type(type).send(body);
+}
+const notFound = async (req, res) => send(req, res, await R.renderNotFound(), 'text/html; charset=utf-8', 404);
+
+app.use('/blog', (req, res, next) => {
+  // Canonical URLs end with a slash (feed.xml excepted).
+  const p = req.originalUrl.split('?')[0];
+  if (!p.endsWith('/') && !p.endsWith('.xml')) return res.redirect(301, p + '/' + (req.originalUrl.includes('?') ? '?' + req.originalUrl.split('?')[1] : ''));
+  next();
+});
+const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+app.get('/blog/', wrap(async (req, res) => send(req, res, await R.renderIndex(1))));
+app.get('/blog/page/:n/', wrap(async (req, res) => {
+  const n = parseInt(req.params.n, 10);
+  if (n === 1) return res.redirect(301, '/blog/');
+  const html = Number.isInteger(n) ? await R.renderIndex(n) : null;
+  return html ? send(req, res, html) : notFound(req, res);
+}));
+app.get('/blog/tag/:slug/', wrap(async (req, res) => { const h = await R.renderTag(req.params.slug); return h ? send(req, res, h) : notFound(req, res); }));
+app.get('/blog/feed.xml', wrap(async (req, res) => send(req, res, await R.renderFeed(), 'application/rss+xml; charset=utf-8')));
+app.get('/sitemap.xml', wrap(async (req, res) => send(req, res, await R.renderSitemap(), 'application/xml; charset=utf-8')));
+app.get('/blog/:slug/', wrap(async (req, res) => {
+  const slug = req.params.slug;
+  const html = await R.renderPost(slug);
+  if (html) return send(req, res, html);
+  const to = redirects.target(slug);
+  return to ? res.redirect(301, `/blog/${to}/`) : notFound(req, res);
+}));
+
+// ---------- Admin ----------
+const admin = express.Router();
+admin.use('/assets/quill', express.static(path.join(ROOT, 'node_modules/quill/dist'), { maxAge: '7d' }));
+admin.use('/assets', express.static(path.join(ROOT, 'server/public'), { maxAge: '1h' }));
+admin.use(express.urlencoded({ extended: false, limit: '3mb' }));
+admin.use(A.loadSession);
+admin.use(A.csrfCheck);
+
+const ip = req => req.ip || req.socket.remoteAddress || 'unknown';
+
+admin.get('/login', (req, res) => (req.user ? res.redirect('/admin/') : res.send(V.login({ token: A.loginToken() }))));
+admin.post('/login', (req, res) => {
+  const fail = msg => res.status(401).send(V.login({ error: msg, token: A.loginToken() }));
+  if (!A.loginTokenOk(req.body._lt)) return fail('The page expired. Please try again.');
+  if (A.tooManyLogins(ip(req))) return res.status(429).send(V.login({ error: 'Too many attempts. Try again in 15 minutes.', token: A.loginToken() }));
+  const u = A.login(req.body.email, req.body.password);
+  if (!u) { A.noteLoginFail(ip(req)); return fail('Wrong email or password.'); }
+  A.clearLoginFails(ip(req));
+  A.startSession(res, u.id);
+  res.redirect('/admin/');
+});
+admin.post('/logout', A.requireAuth, (req, res) => { A.endSession(req, res); res.redirect('/admin/login'); });
+
+admin.use(A.requireAuth);
+
+const MSG = { saved: 'Saved.', published: 'Published. It is live on the blog.', created: 'Draft saved.', deleted: 'Post deleted.' };
+const flashOf = req => (MSG[req.query.m] ? { text: MSG[req.query.m] } : null);
+
+admin.get('/', (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 80), status = String(req.query.status || '');
+  res.send(V.postsList({ rows: posts.list({ q, status }), q, status, user: req.user, csrf: req.csrf, msg: flashOf(req) }));
+});
+
+// ----- Post form parsing / validation -----
+const RESERVED = new Set(['page', 'tag', 'feed', 'feed-xml', 'admin']);
+const COVER_RE = /^\/uploads\/\d{4}\/[a-f0-9]{12}-\d+\.webp$/;
+function parsePost(b, id = 0) {
+  const s = (v, n) => String(v ?? '').trim().slice(0, n);
+  const title = s(b.title, 120);
+  const tags = [...new Set(s(b.tags, 300).split(',').map(t => t.trim().slice(0, 30)).filter(Boolean))].slice(0, 5);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(b.published_at || '') && !isNaN(new Date(b.published_at)) ? b.published_at : todayIST();
+  const cover = COVER_RE.test(b.cover_path || '') ? b.cover_path : '';
+  const post = {
+    title, slug: slugify(s(b.slug, 80)) || slugify(title), excerpt: s(b.excerpt, 200), body_html: sanitize(String(b.body_html ?? '').replace(/&nbsp;/g, ' ')), // Quill turns every space into &nbsp; which stops lines wrapping
+    cover_path: cover, cover_alt: s(b.cover_alt, 140), tags, published_at: date,
+    status: b.action === 'publish' ? 'published' : 'draft', seo_title: s(b.seo_title, 70), seo_description: s(b.seo_description, 200),
+  };
+  const errors = [];
+  if (!title) errors.push('Add a title.');
+  if (post.slug.length < 3) errors.push('The URL ending needs at least 3 letters or numbers.');
+  else if (RESERVED.has(post.slug)) errors.push(`“${post.slug}” is reserved. Choose a different URL ending.`);
+  else if (posts.slugTaken(post.slug, id)) errors.push(`The URL ending “${post.slug}” is already used by another post.`);
+  if (post.status === 'published') {
+    if (!post.excerpt) errors.push('Add a short summary before publishing.');
+    if (plainText(post.body_html).length < 50) errors.push('The article is too short to publish.');
+    if (post.cover_path && !post.cover_alt) errors.push('Describe the cover image (needed for SEO and accessibility).');
+  }
+  return { post, errors };
+}
+const blank = () => ({ title: '', slug: '', excerpt: '', body_html: '', cover_path: '', cover_alt: '', tags: [], published_at: todayIST(), status: 'draft', seo_title: '', seo_description: '' });
+
+admin.get('/posts/new', (req, res) => res.send(V.editor({ post: blank(), errors: [], user: req.user, csrf: req.csrf, isNew: true })));
+admin.post('/posts', (req, res) => {
+  const { post, errors } = parsePost(req.body);
+  if (errors.length) return res.status(422).send(V.editor({ post: { ...post, status: 'draft' }, errors, user: req.user, csrf: req.csrf, isNew: true }));
+  const id = posts.insert({ ...post, author_id: req.user.id, author_name: req.user.name });
+  redirects.remove(post.slug);
+  R.clearCache();
+  res.redirect(`/admin/posts/${id}/edit?m=${post.status === 'published' ? 'published' : 'created'}`);
+});
+admin.get('/posts/:id/edit', (req, res) => {
+  const p = posts.byId(+req.params.id);
+  if (!p) return res.status(404).send(V.message('Not found', 'That post does not exist.'));
+  res.send(V.editor({ post: p, errors: [], user: req.user, csrf: req.csrf, isNew: false, msg: flashOf(req) }));
+});
+admin.post('/posts/:id', (req, res) => {
+  const id = +req.params.id, old = posts.byId(id);
+  if (!old) return res.status(404).send(V.message('Not found', 'That post does not exist.'));
+  const { post, errors } = parsePost(req.body, id);
+  if (errors.length) return res.status(422).send(V.editor({ post: { ...post, id, status: old.status }, errors, user: req.user, csrf: req.csrf, isNew: false }));
+  if (old.status === 'published' && old.slug !== post.slug) redirects.add(old.slug, id); // keep the old link working
+  redirects.remove(post.slug);
+  posts.update(id, post);
+  R.clearCache();
+  res.redirect(`/admin/posts/${id}/edit?m=${post.status === 'published' ? 'published' : 'saved'}`);
+});
+admin.post('/posts/:id/delete', (req, res) => {
+  posts.delete(+req.params.id);
+  R.clearCache();
+  res.redirect('/admin/?m=deleted');
+});
+admin.get('/preview/:id', wrap(async (req, res) => {
+  const p = posts.byId(+req.params.id);
+  if (!p) return res.status(404).send(V.message('Not found', 'That post does not exist.'));
+  // The preview is the public template (Google Fonts, inline scripts), so it gets a looser policy than the admin screens.
+  res.set('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'");
+  res.send(await R.renderPreview(p));
+}));
+
+// ----- Image upload (cover + inside the article) -----
+const up = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } }).single('image');
+admin.post('/upload', (req, res) => {
+  up(req, res, async err => {
+    if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'The image must be under 10 MB.' : 'Upload failed.' });
+    try { res.json(await saveUpload(req.file?.buffer)); }
+    catch (e) { res.status(400).json({ error: e.message }); }
+  });
+});
+
+// ----- Users (admin) + account -----
+const tempPassword = () => crypto.randomBytes(12).toString('base64url');
+admin.get('/users', A.requireAdmin, (req, res) => res.send(V.usersPage({ list: users.all(), user: req.user, csrf: req.csrf })));
+admin.post('/users', A.requireAdmin, (req, res) => {
+  const name = String(req.body.name || '').trim().slice(0, 80), email = String(req.body.email || '').trim().toLowerCase().slice(0, 120);
+  const role = req.body.role === 'admin' ? 'admin' : 'writer';
+  const page = msg => V.usersPage({ list: users.all(), user: req.user, csrf: req.csrf, msg });
+  if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(422).send(page({ type: 'err', text: 'Enter a name and a valid email.' }));
+  if (users.byEmail(email)) return res.status(422).send(page({ type: 'err', text: 'A user with that email already exists.' }));
+  const pw = tempPassword();
+  users.create({ email, name, role, passwordHash: A.hashPassword(pw) });
+  res.send(page({ text: `User created. Temporary password for ${email}: ${pw}  (shown once, share it privately)` }));
+});
+admin.post('/users/:id/reset', A.requireAdmin, (req, res) => {
+  const u = users.byId(+req.params.id);
+  if (!u) return res.status(404).send(V.message('Not found', 'No such user.'));
+  const pw = tempPassword();
+  users.setPassword(u.id, A.hashPassword(pw));
+  res.send(V.usersPage({ list: users.all(), user: req.user, csrf: req.csrf, msg: { text: `New temporary password for ${u.email}: ${pw}  (shown once)` } }));
+});
+admin.post('/users/:id/toggle', A.requireAdmin, (req, res) => {
+  const u = users.byId(+req.params.id);
+  if (u && u.id !== req.user.id) users.setActive(u.id, !u.active);
+  res.redirect('/admin/users');
+});
+admin.get('/account', (req, res) => res.send(V.accountPage({ user: req.user, csrf: req.csrf })));
+admin.post('/account/password', (req, res) => {
+  const u = users.byId(req.user.id);
+  const errors = [];
+  if (!A.verifyPassword(req.body.current, u.password_hash)) errors.push('Your current password is wrong.');
+  const prob = A.passwordProblem(req.body.next); if (prob) errors.push(`New password: ${prob}`);
+  if (errors.length) return res.status(422).send(V.accountPage({ user: req.user, csrf: req.csrf, errors }));
+  users.setPassword(u.id, A.hashPassword(req.body.next));
+  A.endSession(req, res);
+  res.redirect('/admin/login');
+});
+admin.get('/backup', A.requireAdmin, wrap(async (req, res) => {
+  const file = path.join(DATA_DIR, `tmp-backup-${Date.now()}.sqlite`); // same disk as the database, not /tmp
+  await backupTo(file);
+  res.download(file, `maalbecho-blog-${todayIST()}.sqlite`, err => {
+    fs.rm(file, { force: true }, () => {});
+    if (err && !res.headersSent) res.status(500).send(V.message('Backup failed', 'Could not create the backup file. Check free disk space on the server.'));
+  });
+}));
+
+app.use('/admin', admin);
+app.get('/admin', (req, res) => res.redirect('/admin/'));
+
+// ---------- Errors ----------
+app.use((req, res) => res.status(404).type('text').send('Not found'));
+app.use((err, req, res, _next) => { console.error(err); res.status(500).type('text').send('Something went wrong.'); });
+
+seedIfEmpty();
+setInterval(() => sessions.purge(), 3600 * 1000).unref();
+app.listen(PORT, HOST, () => console.log(`Blog server on http://${HOST}:${PORT}  (data: ${DATA_DIR})`));

@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /assets/case-studies/*.pdf$
+Disallow: /admin/
 
 Sitemap: https://maalbecho.com/sitemap.xml

@@ -4,14 +4,21 @@
   "type": "module",
   "description": "Static build for maalbecho.com: blog and case-study pages from Markdown in content/.",
   "scripts": {
-    "build": "node build/build.mjs"
+    "build": "node build/build.mjs",
+    "start": "NODE_ENV=production node server/index.mjs",
+    "start:dev": "node server/index.mjs",
+    "user": "node server/cli.mjs"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "better-sqlite3": "12.2.0",
+    "express": "4.21.2",
     "gray-matter": "4.0.3",
     "marked": "15.0.12",
+    "multer": "1.4.5-lts.2",
+    "quill": "2.0.3",
     "sanitize-html": "2.17.0",
     "sharp": "0.34.2"
   }

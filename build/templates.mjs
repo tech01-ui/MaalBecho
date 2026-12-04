@@ -75,7 +75,7 @@ export function blogIndex({ posts, page: n, pages, url, tagPages }) {
   return page({ active: 'blog', h, body });
 }
 
-export function post({ ps, related, cover, og, tagPages }) {
+export function post({ ps, related, cover, og, tagPages, robots }) {
   const crumbItems = [{ name: 'Home', href: '/' }, { name: 'Blog', href: '/blog/' }, { name: ps.title, href: ps.url }];
   const desc = ps.seoDescription || ps.excerpt;
   const url = SITE + ps.url;
@@ -89,7 +89,7 @@ export function post({ ps, related, cover, og, tagPages }) {
   const ld = [{ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: trim(ps.title, 110), description: desc, image: [og],
     datePublished: ps.date, dateModified: ps.updated || ps.lastmod || ps.date, author: { '@type': 'Organization', name: ps.author === 'Maalbecho Team' ? NAME : ps.author, url: SITE },
     publisher: { ...orgLd }, mainEntityOfPage: { '@type': 'WebPage', '@id': url }, keywords: ps.tags.join(', ') || undefined, inLanguage: 'en-IN' }, crumbLd(crumbItems)];
-  const h = head({ title: ps.seoTitle || ps.title, description: desc, path: ps.url, image: og, type: 'article', jsonld: ld,
+  const h = head({ title: ps.seoTitle || ps.title, description: desc, path: ps.url, image: og, type: 'article', jsonld: ld, robots,
     extra: `<meta property="article:published_time" content="${ps.date}"><meta property="article:modified_time" content="${ps.updated || ps.lastmod || ps.date}">` });
   return page({ active: 'blog', h, body });
 }
@@ -111,6 +111,12 @@ export function feed(posts) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>${NAME} blog</title><link>${SITE}/blog/</link><description>Practical growth guides for manufacturers, distributors and wholesalers in India.</description><language>en-in</language><atom:link href="${SITE}/blog/feed.xml" rel="self" type="application/rss+xml"/>${items}</channel></rss>
 `;
+}
+
+export function notFound() {
+  const h = head({ title: 'Page not found', description: 'This page could not be found.', path: '/404', robots: 'noindex' });
+  const body = `<section class="page-head"><div class="wrap"><div class="eyebrow">Error 404</div><h1>We could not find that page.</h1><p class="lead">It may have moved or been removed. Try the <a href="/blog/">blog</a>, our <a href="/case-studies/">case studies</a> or the <a href="/">home page</a>.</p></div></section>`;
+  return page({ active: '', h, body });
 }
 
 // ---------- Case studies ----------
@@ -181,6 +187,7 @@ export function robots() {
   return `User-agent: *
 Allow: /
 Disallow: /assets/case-studies/*.pdf$
+Disallow: /admin/
 
 Sitemap: ${SITE}/sitemap.xml
 `;

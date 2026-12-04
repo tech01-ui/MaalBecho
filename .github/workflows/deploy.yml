@@ -4,10 +4,10 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - 'blog/**'
       - 'case-studies/**'
       - 'assets/generated/**'
       - 'sitemap.xml'
+      - 'sitemap-pages.json'
       - 'robots.txt'
   workflow_dispatch:
 
@@ -32,7 +32,7 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Build blog and case-study pages
+      - name: Build case-study pages
         run: |
           npm ci
           npm run build
@@ -41,7 +41,7 @@ jobs:
         run: |
           git config user.name "maalbecho-build"
           git config user.email "actions@users.noreply.github.com"
-          git add -A blog case-studies assets/generated sitemap.xml robots.txt index.html privacy.html
+          git add -A case-studies assets/generated sitemap.xml sitemap-pages.json robots.txt index.html privacy.html
           if git diff --cached --quiet; then
             echo "No generated changes."
           else
@@ -60,4 +60,6 @@ jobs:
             cd /var/www/maalbecho
             git fetch origin main
             git reset --hard origin/main
+            npm ci --omit=dev || echo "npm install failed or Node is not installed yet (see deploy/SETUP.md)"
+            sudo -n systemctl restart maalbecho-blog || echo "Blog service is not set up yet (see deploy/SETUP.md)"
             echo "Deployed commit: $(git log -1 --oneline)"
