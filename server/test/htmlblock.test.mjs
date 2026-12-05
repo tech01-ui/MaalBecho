@@ -173,3 +173,10 @@ test('trailing empty paragraphs are dropped so saving twice gives identical HTML
   assert.equal(sanitizeBody(`<p>hi</p>${hb('<p>x</p>')}`), a);
   assert.equal(sanitizeBody('<p>a</p><p></p><p>b</p>'), '<p>a</p><p></p><p>b</p>'); // only the end is trimmed
 });
+
+test('an iframe src is not reported as a removed image', () => {
+  const r = sanitizeBlock('<iframe src="https://example.com"></iframe><p>x</p>');
+  assert.ok(r.removed.some(t => /iframe/.test(t)));
+  assert.ok(!r.removed.some(t => /image/i.test(t)));
+  assert.ok(sanitizeBlock('<img src="http://a.com/a.png">').removed.some(t => /image/i.test(t)));
+});

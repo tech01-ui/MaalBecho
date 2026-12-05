@@ -122,7 +122,7 @@ function describeRemoved(input, output) {
     const i = left.indexOf(p);
     if (i >= 0) left.splice(i, 1); else removed.add(`Style “${p}” (or the value you gave it) is not allowed and was removed`);
   }
-  const srcs = x => (x.match(/\ssrc\s*=/gi) || []).length;
+  const srcs = x => (x.match(/<img\b[^>]*?\ssrc\s*=/gi) || []).length;
   if (srcs(input) > srcs(output)) removed.add('An image was removed: use an https:// address or an uploaded /uploads/… image');
   if (/\sh(?:ref)\s*=\s*["']?\s*\/\//i.test(input)) removed.add('A protocol-relative link (//…) was removed');
   return [...removed];
