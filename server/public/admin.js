@@ -72,7 +72,7 @@
   // On load, <div class="html-block"> from the database becomes a block card again.
   quill.clipboard.addMatcher('div.html-block', function (node) { return new Delta().insert({ htmlblock: node.innerHTML }); });
   var modeInput = $('bodyMode'), fullCode = $('fullCode');
-  var mode = modeInput.value === 'html' ? 'html' : 'visual'; // 'html' = the whole article is code (see HTML code mode below)
+  var mode = ['html', 'sections'].indexOf(modeInput.value) >= 0 ? modeInput.value : 'visual'; // 'html' = the whole article is code (see HTML code mode below)
   var initial = $('initialBody').value;
   if (initial && mode === 'visual') quill.setContents(quill.clipboard.convert({ html: initial }), 'silent');
   var dirty = false;
@@ -218,19 +218,45 @@
     var html = (quill.getText().trim() === '' && !hasImg) ? '' : quill.getSemanticHTML();
     return html.replace(/<!--hb-->([\s\S]*?)<!--\/hb-->/g, '$1').replace(/&nbsp;/g, ' '); // blocks become plain parts of the article
   }
+  var MODES = ['sections', 'visual', 'html'];
+  function bld() { return window.MBBuilder || null; }
+  function compiled(cb) { // builder sections -> cleaned HTML, by the same server code that saves the post
+    var body = new URLSearchParams({ body_json: JSON.stringify(bld().get()), _csrf: csrf });
+    fetch('/admin/sections-check', { method: 'POST', body: body, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); }).then(function (j) { cb(j.html || ''); }).catch(function () { cb(null); });
+  }
+  function applyMode(next) {
+    mode = next; modeInput.value = next; dirty = true;
+    $('visualWrap').hidden = next !== 'visual'; $('htmlWrap').hidden = next !== 'html'; $('builderWrap').hidden = next !== 'sections';
+    MODES.forEach(function (m) { $('mode' + m.charAt(0).toUpperCase() + m.slice(1)).setAttribute('aria-pressed', String(m === next)); });
+    if (next === 'html') { fullSize(); if (fullCode.value.trim()) fullPreview(); }
+  }
   function setMode(next) {
     if (next === mode) return;
+    var from = mode;
+    if (next === 'sections') {
+      var html = from === 'visual' ? visualToCode() : fullCode.value;
+      if (html.trim() && bld().get().length && !confirm('Switch to the page builder? Your current article is added as one block you can edit as HTML.')) return;
+      if (html.trim()) bld().addCustom(html, from === 'visual');
+      return applyMode(next);
+    }
+    if (from === 'sections') {
+      if (bld().get().length && !confirm(next === 'html' ? 'Switch to HTML code? Your sections become code. You will not be able to edit them with the page builder form afterwards.' : 'Switch to the visual editor? Custom styling (banners, FAQ boxes, tables) is lost. Text, headings, lists, links and images are kept.')) return;
+      return compiled(function (h) {
+        if (h === null) return alert('Could not convert the sections. Try again.');
+        if (next === 'html') fullCode.value = h; else quill.setContents(quill.clipboard.convert({ html: h }), 'silent');
+        applyMode(next);
+      });
+    }
     if (next === 'html') {
       fullCode.value = visualToCode();
     } else {
       if (fullCode.value.trim() && !confirm('Switch to the visual editor? It cannot hold custom CSS (styled tables, coloured boxes), so that styling is lost. Text, headings, lists, links and images are kept.')) return;
       quill.setContents(quill.clipboard.convert({ html: fullCode.value }), 'silent');
     }
-    mode = next; modeInput.value = next; dirty = true;
-    $('visualWrap').hidden = next !== 'visual'; $('htmlWrap').hidden = next !== 'html';
-    $('modeVisual').setAttribute('aria-pressed', String(next === 'visual')); $('modeHtml').setAttribute('aria-pressed', String(next === 'html'));
-    if (next === 'html') { fullSize(); if (fullCode.value.trim()) fullPreview(); }
+    applyMode(next);
   }
+  $('modeSections').addEventListener('click', function () { setMode('sections'); });
   $('modeVisual').addEventListener('click', function () { setMode('visual'); });
   $('modeHtml').addEventListener('click', function () { setMode('html'); });
   $('fullPreview').addEventListener('click', fullPreview);
@@ -243,6 +269,7 @@
     });
   });
   if (mode === 'html') { fullCode.value = initial; fullSize(); if (initial.trim()) fullPreview(); }
+  if (mode === 'sections') $('builderWrap').hidden = false;
 
   // ---- Slug ----
   var title = $('title'), slug = $('slug'), hint = $('slugHint').querySelector('b');
@@ -272,11 +299,37 @@
   $('coverRemove').addEventListener('click', function () { coverPath.value = ''; coverBox.hidden = true; dirty = true; });
 
   // ---- Submit ----
-  form.addEventListener('submit', function () {
-    dirty = false;
-    if (mode === 'html') { $('bodyHtml').value = fullCode.value; return; } // whole article as code: the server sanitises it
+  function syncBody() {
     var hasImg = quill.root.querySelector('img, .hb-card');
-    $('bodyHtml').value = (quill.getText().trim() === '' && !hasImg) ? '' : quill.getSemanticHTML();
-  });
+    $('bodyJson').value = '';
+    if (mode === 'sections') { $('bodyJson').value = JSON.stringify(bld().get()); $('bodyHtml').value = ''; }
+    else if (mode === 'html') $('bodyHtml').value = fullCode.value; // whole article as code: the server sanitises it
+    else $('bodyHtml').value = (quill.getText().trim() === '' && !hasImg) ? '' : quill.getSemanticHTML();
+  }
+  form.addEventListener('submit', function () { dirty = false; syncBody(); });
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ---- Live preview: the whole post page with the unsaved content, in a sandboxed iframe ----
+  var live = $('liveDialog');
+  function liveRefresh() {
+    syncBody();
+    var f = $('liveForm');
+    Array.prototype.slice.call(f.querySelectorAll('input:not([name=_csrf])')).forEach(function (n) { n.remove(); });
+    new FormData(form).forEach(function (v, k) {
+      if (k === '_csrf' || k === 'action' || typeof v !== 'string') return;
+      var i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i);
+    });
+    f.submit();
+  }
+  $('liveBtn').addEventListener('click', function () { try { live.showModal(); } catch (e) { live.setAttribute('open', ''); } liveRefresh(); });
+  $('liveRefresh').addEventListener('click', liveRefresh);
+  $('liveClose').addEventListener('click', function () { live.close(); });
+  Array.prototype.forEach.call($('liveSeg').querySelectorAll('button'), function (b) {
+    b.addEventListener('click', function () {
+      $('liveWrap').classList.toggle('mobile', b.getAttribute('data-w') === 'mobile');
+      Array.prototype.forEach.call($('liveSeg').querySelectorAll('button'), function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+    });
+  });
+
+  window.MBAdmin = { upload: upload, markDirty: function () { dirty = true; }, csrf: csrf };
 })();

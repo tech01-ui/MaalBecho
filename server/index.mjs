@@ -12,6 +12,7 @@ import * as V from './views.mjs';
 import { saveUpload, MAX_BYTES } from './images.mjs';
 import { slugify, plainText } from '../build/lib/content.mjs';
 import { sanitizeBody, sanitizeBlock, sanitizeRich, wrapBlock, wrapFull, BlockError } from '../build/lib/htmlblock.mjs';
+import { normalizeSections, compileSections, emptyNotes } from '../build/lib/sections.mjs';
 import { marked } from 'marked';
 import { esc } from '../build/templates.mjs';
 import { seedIfEmpty } from './seed.mjs';
@@ -120,8 +121,16 @@ function parsePost(b, id = 0) {
   // Quill turns every space into &nbsp; which stops lines wrapping, so they become normal spaces.
   // HTML blocks (<!--hb-->…<!--/hb-->) are sanitised one by one; if a limit is hit the post is not saved and the writer sees why.
   // HTML code mode: the whole article is HTML with inline CSS. It is sanitised in one go and stored wrapped in .html-full.
-  const body_mode = b.body_mode === 'html' ? 'html' : 'visual';
-  const rawBody = String(b.body_html ?? '');
+  // Page builder ('sections'): the section list is saved as JSON and compiled to HTML here, so the stored article always matches the form values.
+  const builder = b.body_mode === 'sections';
+  const body_mode = b.body_mode === 'html' || builder ? 'html' : 'visual';
+  let body_json = '', sectionErrors = [];
+  let rawBody = String(b.body_html ?? '');
+  if (builder) {
+    const n = normalizeSections(String(b.body_json ?? '').slice(0, 2 * 1024 * 1024));
+    sectionErrors = n.errors; body_json = n.sections.length ? JSON.stringify(n.sections) : '';
+    rawBody = compileSections(n.sections);
+  }
   let body_html, blockError = '';
   const clean = lenient => (body_mode === 'html'
     ? wrapFull(sanitizeRich(rawBody, { lenient }).html)
@@ -132,12 +141,13 @@ function parsePost(b, id = 0) {
     body_html = clean(true); // keep what was written so the editor can show it again
   }
   const post = {
-    title, slug: slugify(s(b.slug, 80)) || slugify(title), excerpt: s(b.excerpt, 200), body_html, body_mode,
+    title, slug: slugify(s(b.slug, 80)) || slugify(title), excerpt: s(b.excerpt, 200), body_html, body_mode, body_json,
     cover_path: cover, cover_alt: s(b.cover_alt, 140), tags, published_at: date,
     status: b.action === 'publish' ? 'published' : 'draft', seo_title: s(b.seo_title, 70), seo_description: s(b.seo_description, 200),
   };
   const errors = [];
   if (blockError) errors.push(blockError);
+  errors.push(...sectionErrors);
   if (!title) errors.push('Add a title.');
   if (post.slug.length < 3) errors.push('The URL ending needs at least 3 letters or numbers.');
   else if (RESERVED.has(post.slug)) errors.push(`“${post.slug}” is reserved. Choose a different URL ending.`);
@@ -149,7 +159,7 @@ function parsePost(b, id = 0) {
   }
   return { post, errors };
 }
-const blank = () => ({ title: '', slug: '', excerpt: '', body_html: '', body_mode: 'visual', cover_path: '', cover_alt: '', tags: [], published_at: todayIST(), status: 'draft', seo_title: '', seo_description: '' });
+const blank = () => ({ title: '', slug: '', excerpt: '', body_html: '', body_mode: 'visual', body_json: '', cover_path: '', cover_alt: '', tags: [], published_at: todayIST(), status: 'draft', seo_title: '', seo_description: '' });
 
 admin.get('/posts/new', (req, res) => res.send(V.editor({ post: blank(), errors: [], user: req.user, csrf: req.csrf, isNew: true })));
 admin.post('/posts', (req, res) => {
@@ -242,6 +252,33 @@ admin.post('/html-frame', (req, res) => {
   res.type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,900&display=swap"><link rel="stylesheet" href="/assets/css/site.css?v=${cssVersion()}">
 <base target="_blank"></head><body style="padding:20px 18px"><div class="prose">${inner}</div></body></html>`);
+});
+
+
+// ----- Page builder: live preview of the whole post page (unsaved), and a compile check -----
+// The editor posts its current form; the post is rendered with the real public template and shown in a sandboxed iframe.
+admin.post('/live-preview', wrap(async (req, res) => {
+  res.set({
+    'X-Frame-Options': 'SAMEORIGIN', 'Cache-Control': 'no-store',
+    'Content-Security-Policy': "sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; frame-ancestors 'self'; base-uri 'none'",
+  });
+  if (hbLimited(req)) return res.type('html').send(frameMsg('Too many previews. Wait a minute and try again.'));
+  try {
+    const { post } = parsePost({ ...req.body, action: 'draft' });
+    const d = todayIST();
+    const row = { ...post, id: 0, author_name: req.user.name, updated_at: d, published_at: post.published_at || d, status: 'draft' };
+    if (!row.title) row.title = 'Untitled post';
+    if (!row.slug || row.slug.length < 3) row.slug = 'preview';
+    let html = await R.renderPreview(row);
+    html = html.replace(/PREVIEW: [^<]*/, 'LIVE PREVIEW of your unsaved changes. Nothing is published.').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<a(\s[^>]*?)href="(\/[^"]*|#[^"]*)"/g, '<a$1href="#" data-x="$2"');
+    res.type('html').send(html);
+  } catch (e) { console.error(e); res.type('html').send(frameMsg('Could not build the preview. Check the article and try again.')); }
+}));
+admin.post('/sections-check', (req, res) => {
+  const n = normalizeSections(String(req.body?.body_json ?? '').slice(0, 2 * 1024 * 1024));
+  let html = '';
+  try { html = sanitizeRich(compileSections(n.sections)).html; } catch { /* limits are reported on save */ }
+  res.json({ ok: !n.errors.length, errors: n.errors, notes: emptyNotes(n.sections), html });
 });
 
 // ----- AI writing guide (plain text for pasting into an AI, and a readable page) -----

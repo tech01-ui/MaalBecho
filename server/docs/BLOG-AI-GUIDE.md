@@ -237,3 +237,10 @@ Call-to-action box:
 3. At each `[[HTML BLOCK n]]` placeholder: delete the placeholder line, place the cursor there, click **`</> HTML`** in the toolbar, paste the block, click **Preview**, check Desktop and Mobile, then **Insert into post**.
 4. If the preview shows an orange note, it lists what was removed. Fix the code (or ask the AI to follow section 3) and preview again.
 5. Click **Preview** at the top of the page to see the whole post, then **Publish**.
+
+
+---
+
+## Note for people (not for the AI): the Page builder
+
+Writers who do not code can build the same kind of page without any HTML: in the editor choose **Page builder**, then add sections (text, image, call-to-action banner, FAQ, callout, stat cards, steps, table, quote, button, video) by clicking or dragging them in, and fill in the forms. **Live preview** (top right) shows the unsaved article on the real blog page, on desktop and mobile. AI-written HTML still goes in **HTML code** mode, or in a **Custom HTML** section of the builder.

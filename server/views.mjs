@@ -2,6 +2,9 @@
 import { esc } from '../build/templates.mjs';
 import { TEMPLATES } from '../build/lib/htmlblock-templates.mjs';
 import { unwrapFull } from '../build/lib/htmlblock.mjs';
+import { SECTION_TYPES } from '../build/lib/sections.mjs';
+
+const jsonScript = (id, v) => `<script type="application/json" id="${id}">${JSON.stringify(v).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ')}</script>`;
 
 const fmt = d => (d ? new Date(d.replace(' ', 'T') + (d.length > 10 ? 'Z' : '')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '');
 const csrfField = t => `<input type="hidden" name="_csrf" value="${esc(t)}">`;
@@ -73,10 +76,12 @@ const htmlBlockDialog = csrf => `
 
 export function editor({ post, errors, user, csrf, isNew, msg }) {
   const p = post;
+  const sec = !!p.body_json && p.body_mode === 'html';
+  const mode = sec ? 'sections' : p.body_mode === 'html' ? 'html' : 'visual';
   const body = `${flash(msg)}${errList(errors)}
 <form id="postForm" method="post" action="${isNew ? '/admin/posts' : `/admin/posts/${p.id}`}" class="editor" data-csrf="${esc(csrf)}" novalidate>${csrfField(csrf)}
 <div class="bar"><h1>${isNew ? 'New post' : 'Edit post'}</h1>
- <div class="btns"><button class="btn ghost" type="submit" name="action" value="draft">Save draft</button>
+ <div class="btns"><button class="btn ghost" type="button" id="liveBtn" title="See the whole page as visitors will see it, with your unsaved changes">Live preview</button><button class="btn ghost" type="submit" name="action" value="draft">Save draft</button>
  <button class="btn" type="submit" name="action" value="publish">${p.status === 'published' ? 'Update post' : 'Publish'}</button>
  ${isNew ? '' : `<a class="btn ghost" href="/admin/preview/${p.id}" target="_blank" rel="noopener">Preview</a>`}</div></div>
 <div class="grid">
@@ -84,9 +89,10 @@ export function editor({ post, errors, user, csrf, isNew, msg }) {
   <label>Title<input id="title" name="title" value="${esc(p.title)}" maxlength="120" required placeholder="e.g. How to find new distributors in India"></label>
   <label>URL ending<input id="slug" name="slug" value="${esc(p.slug)}" maxlength="80" placeholder="auto from title"><small id="slugHint">maalbecho.com/blog/<b>${esc(p.slug || 'your-title')}</b>/</small></label>
   <label>Short summary <small id="exCount" class="count"></small><textarea id="excerpt" name="excerpt" rows="3" maxlength="200" placeholder="1–2 sentences shown on the blog list and in Google results (about 150 characters).">${esc(p.excerpt)}</textarea></label>
-  <div class="field"><span class="lbl">Article <a class="hint" href="/admin/guide" target="_blank" rel="noopener">Writing guide for AI ↗</a></span><div class="modebar" role="group" aria-label="Editing mode"><button type="button" id="modeVisual" aria-pressed="${p.body_mode === 'html' ? 'false' : 'true'}">Visual editor</button><button type="button" id="modeHtml" aria-pressed="${p.body_mode === 'html' ? 'true' : 'false'}">HTML code</button><small class="muted">Paste a whole article with inline CSS in <b>HTML code</b>.</small></div>
-   <div id="visualWrap"${p.body_mode === 'html' ? ' hidden' : ''}><div id="editor" aria-label="Article body"></div></div>
-   <div id="htmlWrap" class="hf"${p.body_mode === 'html' ? '' : ' hidden'}>
+  <div class="field"><span class="lbl">Article <a class="hint" href="/admin/guide" target="_blank" rel="noopener">Writing guide for AI ↗</a></span><div class="modebar" role="group" aria-label="Editing mode"><button type="button" id="modeSections" aria-pressed="${mode === 'sections'}">Page builder</button><button type="button" id="modeVisual" aria-pressed="${mode === 'visual'}">Visual editor</button><button type="button" id="modeHtml" aria-pressed="${mode === 'html'}">HTML code</button><small class="muted"><b>Page builder</b>: add sections like banners and FAQs with buttons. No code needed.</small></div>
+   <div id="builderWrap" class="bld"${mode === 'sections' ? '' : ' hidden'}><div class="bld-pal" id="bldPal" aria-label="Sections you can add"></div><div class="bld-main"><div id="bldList" class="bld-list" aria-live="polite"></div><p id="bldNote" class="hb-notes warn" role="status"></p></div></div>
+   <div id="visualWrap"${mode === 'visual' ? '' : ' hidden'}><div id="editor" aria-label="Article body"></div></div>
+   <div id="htmlWrap" class="hf"${mode === 'html' ? '' : ' hidden'}>
     <div class="hf-left"><textarea id="fullCode" spellcheck="false" autocomplete="off" aria-label="Article HTML code" placeholder="Paste or write the whole article as HTML. Use inline style=&quot;…&quot; for any CSS (tables, boxes, colours). Headings h2/h3 build the table of contents."></textarea>
      <div class="hb-meta"><span id="fullSize">0 / 100 KB</span><span>Inline <code>style="…"</code> only. No scripts. <a href="/admin/guide" target="_blank" rel="noopener">Rules ↗</a></span></div></div>
     <div class="hf-right"><div class="hb-bar"><button type="button" class="btn" id="fullPreview">Preview</button>
@@ -94,7 +100,7 @@ export function editor({ post, errors, user, csrf, isNew, msg }) {
      <div class="hb-framewrap" id="fullFrameWrap"><iframe id="fullFrame" name="fullFrame" sandbox="" title="Preview of the article"></iframe><p class="hb-empty" id="fullEmpty">Click <b>Preview</b> to see how the article will look on the blog.</p></div>
      <div id="fullNotes" class="hb-notes" role="status" aria-live="polite"></div></div>
    </div>
-   <textarea id="initialBody" hidden>${esc(p.body_mode === 'html' ? unwrapFull(p.body_html) : p.body_html)}</textarea><input type="hidden" id="bodyHtml" name="body_html"><input type="hidden" id="bodyMode" name="body_mode" value="${p.body_mode === 'html' ? 'html' : 'visual'}"></div>
+   <textarea id="initialBody" hidden>${esc(p.body_mode === 'html' ? unwrapFull(p.body_html) : p.body_html)}</textarea><input type="hidden" id="bodyHtml" name="body_html"><input type="hidden" id="bodyJson" name="body_json"><input type="hidden" id="bodyMode" name="body_mode" value="${mode}">${jsonScript('sectionSchema', SECTION_TYPES)}${jsonScript('sectionsInit', sec ? (() => { try { return JSON.parse(p.body_json); } catch { return []; } })() : [])}</div>
  </div>
  <aside class="side">
   <div class="card"><h2>Publishing</h2>
@@ -114,7 +120,9 @@ export function editor({ post, errors, user, csrf, isNew, msg }) {
  </aside>
 </div></form>${htmlBlockDialog(csrf)}
 <form id="fullForm" method="post" action="/admin/html-frame" target="fullFrame" hidden>${csrfField(csrf)}<input type="hidden" name="mode" value="full"><input type="hidden" name="html" id="fullHtml"></form>
-<script src="/admin/assets/quill/quill.js"></script><script src="/admin/assets/admin.js"></script>`;
+<dialog id="liveDialog" class="live" aria-label="Live preview"><div class="live-bar"><b>Live preview</b><span class="hb-seg" id="liveSeg" role="group" aria-label="Preview width"><button type="button" data-w="desktop" aria-pressed="true">Desktop</button><button type="button" data-w="mobile" aria-pressed="false">Mobile</button></span><button type="button" class="btn ghost" id="liveRefresh">Refresh</button><span class="muted">This is your unsaved article on the real blog page.</span><button type="button" class="btn" id="liveClose">Close</button></div><div class="live-wrap" id="liveWrap"><iframe id="liveFrame" name="liveFrame" sandbox="allow-popups allow-popups-to-escape-sandbox" title="Live preview of the post"></iframe></div></dialog>
+<form id="liveForm" method="post" action="/admin/live-preview" target="liveFrame" hidden>${csrfField(csrf)}</form>
+<script src="/admin/assets/quill/quill.js"></script><script src="/admin/assets/admin.js"></script><script src="/admin/assets/builder.js"></script>`;
   return layout({ title: isNew ? 'New post' : 'Edit post', body, user, csrf, active: isNew ? 'new' : 'posts' }).replace('<link rel="stylesheet" href="/admin/assets/admin.css">', '<link rel="stylesheet" href="/admin/assets/quill/quill.snow.css"><link rel="stylesheet" href="/admin/assets/admin.css">');
 }
 
