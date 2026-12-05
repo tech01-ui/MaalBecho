@@ -11,7 +11,7 @@ import * as R from './render.mjs';
 import * as V from './views.mjs';
 import { saveUpload, MAX_BYTES } from './images.mjs';
 import { slugify, plainText } from '../build/lib/content.mjs';
-import { sanitizeBody, sanitizeBlock, wrapBlock, BlockError } from '../build/lib/htmlblock.mjs';
+import { sanitizeBody, sanitizeBlock, sanitizeRich, wrapBlock, wrapFull, BlockError } from '../build/lib/htmlblock.mjs';
 import { marked } from 'marked';
 import { esc } from '../build/templates.mjs';
 import { seedIfEmpty } from './seed.mjs';
@@ -119,15 +119,20 @@ function parsePost(b, id = 0) {
   const cover = COVER_RE.test(b.cover_path || '') ? b.cover_path : '';
   // Quill turns every space into &nbsp; which stops lines wrapping, so they become normal spaces.
   // HTML blocks (<!--hb-->…<!--/hb-->) are sanitised one by one; if a limit is hit the post is not saved and the writer sees why.
-  const rawBody = String(b.body_html ?? '').replace(/&nbsp;/g, ' ');
+  // HTML code mode: the whole article is HTML with inline CSS. It is sanitised in one go and stored wrapped in .html-full.
+  const body_mode = b.body_mode === 'html' ? 'html' : 'visual';
+  const rawBody = String(b.body_html ?? '');
   let body_html, blockError = '';
-  try { body_html = sanitizeBody(rawBody); } catch (e) {
+  const clean = lenient => (body_mode === 'html'
+    ? wrapFull(sanitizeRich(rawBody, { lenient }).html)
+    : sanitizeBody(rawBody.replace(/&nbsp;/g, ' '), { lenient }));
+  try { body_html = clean(false); } catch (e) {
     if (!(e instanceof BlockError)) throw e;
     blockError = e.message;
-    body_html = sanitizeBody(rawBody, { lenient: true }); // keep what was written so the editor can show it again
+    body_html = clean(true); // keep what was written so the editor can show it again
   }
   const post = {
-    title, slug: slugify(s(b.slug, 80)) || slugify(title), excerpt: s(b.excerpt, 200), body_html,
+    title, slug: slugify(s(b.slug, 80)) || slugify(title), excerpt: s(b.excerpt, 200), body_html, body_mode,
     cover_path: cover, cover_alt: s(b.cover_alt, 140), tags, published_at: date,
     status: b.action === 'publish' ? 'published' : 'draft', seo_title: s(b.seo_title, 70), seo_description: s(b.seo_description, 200),
   };
@@ -144,7 +149,7 @@ function parsePost(b, id = 0) {
   }
   return { post, errors };
 }
-const blank = () => ({ title: '', slug: '', excerpt: '', body_html: '', cover_path: '', cover_alt: '', tags: [], published_at: todayIST(), status: 'draft', seo_title: '', seo_description: '' });
+const blank = () => ({ title: '', slug: '', excerpt: '', body_html: '', body_mode: 'visual', cover_path: '', cover_alt: '', tags: [], published_at: todayIST(), status: 'draft', seo_title: '', seo_description: '' });
 
 admin.get('/posts/new', (req, res) => res.send(V.editor({ post: blank(), errors: [], user: req.user, csrf: req.csrf, isNew: true })));
 admin.post('/posts', (req, res) => {
@@ -207,7 +212,7 @@ const hbInput = req => String(req.body?.html ?? '').slice(0, 200 * 1024); // har
 admin.post('/html-check', (req, res) => {
   if (hbLimited(req)) return res.status(429).json({ ok: false, error: 'Too many previews. Wait a minute and try again.' });
   try {
-    const { html, removed } = sanitizeBlock(hbInput(req));
+    const { html, removed } = (req.body.mode === 'full' ? sanitizeRich : sanitizeBlock)(hbInput(req));
     if (!html) return res.json({ ok: false, error: 'Nothing to show yet. Type some HTML first.' });
     res.json({ ok: true, html, removed });
   } catch (e) {
@@ -229,8 +234,9 @@ admin.post('/html-frame', (req, res) => {
   if (hbLimited(req)) inner = frameMsg('Too many previews. Wait a minute and try again.');
   else {
     try {
-      const { html } = sanitizeBlock(hbInput(req));
-      inner = html ? wrapBlock(html) : frameMsg('Nothing to show yet. Type some HTML first.');
+      const full = req.body.mode === 'full';
+      const { html } = (full ? sanitizeRich : sanitizeBlock)(hbInput(req));
+      inner = html ? (full ? wrapFull(html) : wrapBlock(html)) : frameMsg('Nothing to show yet. Type some HTML first.');
     } catch (e) { inner = frameMsg(e instanceof BlockError ? e.message : 'Could not render this HTML.'); }
   }
   res.type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">

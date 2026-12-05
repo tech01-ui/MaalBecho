@@ -9,7 +9,79 @@ Give this whole file to the AI, then add your content (notes, draft, topic, link
 > CONTENT:
 > (paste your content here)
 
-## 1. What to return (three parts, in this order)
+## 0. Choose how the post will be published
+
+| | **Option A: HTML code mode** (recommended for AI output) | **Option B: visual editor + HTML blocks** |
+|---|---|---|
+| What the AI returns | Part A (details) + **one complete HTML article** with inline CSS | Part A + plain article + separate HTML blocks (sections 1 to 3) |
+| Where it is pasted | Editor tab **HTML code**, one paste | Visual editor, then each block through the `</> HTML` button |
+| Styled tables, boxes, columns | Anywhere in the article | Only inside blocks |
+| Best for | Whole articles written or designed by AI | Mostly plain text with one or two special boxes |
+
+If the person does not say which option, **use Option A**. For Option A follow section 0A; for Option B skip to section 1.
+
+### 0A. Rules for HTML code mode (whole article as one HTML fragment)
+
+Return Part A (details) and then the article as **one HTML fragment in a single code block**. The panel shows it next to a live preview and removes anything unsafe, but follow these rules so nothing is removed.
+
+- Output only the article content: **no** `<html>`, `<head>`, `<body>`, `<title>`, `<meta>`, `<link>`, `<style>` or `<script>`. **Never write an `<h1>`** (the page title is added by the site; an `<h1>` is turned into an `<h2>`).
+- **All CSS must be inline** (`style="..."` on the element). Class names, `id` attributes and `<style>` blocks do not work and are removed.
+- Allowed tags: `h2 h3 h4 h5 h6 p br hr div span section article aside strong em b i u s small mark sub sup code kbd samp var pre blockquote q cite abbr time del ins ul ol li dl dt dd table caption colgroup col thead tbody tfoot tr th td a img figure figcaption details summary iframe`. An `iframe` is only allowed for YouTube and Vimeo (`https://www.youtube.com/embed/...`, `https://player.vimeo.com/video/...`). Any other tag is removed (its text is kept).
+- **Never use** `header`, `footer`, `nav`, `main`, `form`, `input`, `button`, `svg`, `video`, `audio`, `script`, `style`, or event attributes such as `onclick`. For a button use a link styled as a button (see "Buttons" in section 3).
+- Use `<h2>` for main sections and `<h3>` for sub-sections: they build the table of contents, even when they carry a `style`. Do not skip levels. No emoji in headings.
+- Use the same style properties, brand colours and phone-safe layout rules as section 3. In short: no `position`, `float`, `z-index`, fixed `height`, `url(...)` or `transform`; widths in `%` or `max-width`; flex or grid with `flex-wrap:wrap` / `repeat(auto-fit,minmax(200px,1fr))`.
+- Tables: put `style="width:100%;border-collapse:collapse"` on the `<table>`, and a `style` with `padding` and `border` on every `<th>` and `<td>`. Keep to 5 columns or fewer.
+- Images: `https://...` or `/uploads/...` only, always with `alt`, and `style="max-width:100%;border-radius:10px"`.
+- Links: full `https://` addresses with descriptive text.
+- Limit: **100 KB** of HTML in total.
+- Mark any figure or claim that needs checking with `[CHECK: ...]`.
+
+Complete example of an article in this mode:
+
+```html-full
+<p style="font-size:18px;line-height:1.7">Short introduction paragraph that tells the reader what they will learn.</p>
+<div style="background-color:#faf7f2;border-left:4px solid #ed8136;padding:18px 22px;border-radius:8px">
+  <h3 style="margin:0 0 8px 0;color:#12283d;font-size:20px">The short version</h3>
+  <p style="margin:0;color:#12283d">One or two sentences that sum up the article.</p>
+</div>
+<h2 style="color:#12283d">First main section</h2>
+<p>Normal paragraphs need no style. Use <strong>bold</strong> for key terms.</p>
+<ul>
+  <li>First point</li>
+  <li>Second point</li>
+</ul>
+<h2 style="color:#12283d">Comparison</h2>
+<table style="width:100%;border-collapse:collapse">
+  <caption style="text-align:left;font-weight:700;padding:0 0 8px 0">Which option fits?</caption>
+  <thead>
+    <tr>
+      <th style="background-color:#12283d;color:#ffffff;padding:10px 12px;text-align:left;border:1px solid #dce3e8">Option</th>
+      <th style="background-color:#12283d;color:#ffffff;padding:10px 12px;text-align:left;border:1px solid #dce3e8">Best for</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:10px 12px;border:1px solid #dce3e8">Option one</td>
+      <td style="padding:10px 12px;border:1px solid #dce3e8">Small teams</td>
+    </tr>
+    <tr>
+      <td style="padding:10px 12px;border:1px solid #dce3e8;background-color:#faf7f2">Option two</td>
+      <td style="padding:10px 12px;border:1px solid #dce3e8;background-color:#faf7f2">Large teams</td>
+    </tr>
+  </tbody>
+</table>
+<h2 style="color:#12283d">Next steps</h2>
+<ol>
+  <li>First step</li>
+  <li>Second step</li>
+</ol>
+<div style="background-color:#12283d;padding:28px;border-radius:14px;text-align:center">
+  <h3 style="margin:0 0 10px 0;color:#ffffff;font-size:24px">Want help with this?</h3>
+  <a href="https://maalbecho.com/" style="display:inline-block;background-color:#ed8136;color:#12283d;padding:12px 24px;border-radius:7px;font-weight:700;text-decoration:none">Talk to us</a>
+</div>
+```
+
+## 1. What to return for Option B (three parts, in this order)
 
 **Part A: details**, as a short list:
 
@@ -155,6 +227,10 @@ Call-to-action box:
 7. Figures or claims that need checking are marked `[CHECK: ...]`.
 
 ## 5. For the person publishing (not for the AI)
+
+**Option A (HTML code mode):** choose **New post**, fill in the details from Part A, click the **HTML code** tab above the article, paste the whole article, click **Preview**, check Desktop and Mobile, fix anything the orange note lists, then **Publish**. You can switch back to the visual editor, but custom CSS is lost when you do.
+
+**Option B (visual editor + blocks):**
 
 1. In the panel choose **New post**, fill in the title, URL ending, summary and topics from Part A.
 2. Copy Part B and paste it into the article editor. Headings, lists, links and tables keep their formatting.

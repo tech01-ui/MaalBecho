@@ -180,3 +180,98 @@ test('an iframe src is not reported as a removed image', () => {
   assert.ok(!r.removed.some(t => /image/i.test(t)));
   assert.ok(sanitizeBlock('<img src="http://a.com/a.png">').removed.some(t => /image/i.test(t)));
 });
+
+// ---------------- HTML code mode (whole article) ----------------
+import { sanitizeRich, wrapFull, unwrapFull } from '../../build/lib/htmlblock.mjs';
+import { finalizeBody } from '../../build/lib/content.mjs';
+
+test('code mode: a whole styled article passes unchanged (tables, headings, lists, details, code, figure)', () => {
+  const src = '<h2 style="color:#12283d">Heading</h2><p style="line-height:1.7">Text with <strong>bold</strong>, <sup>2</sup> and <code>code</code>.</p>' +
+    '<table style="width:100%;border-collapse:collapse"><caption>Plans</caption><thead><tr><th scope="col" style="background-color:#faf7f2;padding:10px;border:1px solid #dce3e8">A</th></tr></thead><tbody><tr><td style="padding:10px;border:1px solid #dce3e8">1</td></tr></tbody></table>' +
+    '<ul><li>one</li><li>two</li></ul><dl><dt>Term</dt><dd>Meaning</dd></dl><details open><summary>More</summary><p>Hidden text</p></details>' +
+    '<figure><img src="https://example.com/a.png" alt="A" style="max-width:100%" /><figcaption>Caption</figcaption></figure><pre>line 1\nline 2</pre><blockquote>Quote</blockquote>';
+  const r = sanitizeRich(src);
+  assert.deepEqual(r.removed, []);
+  assert.equal(r.html, src);
+});
+
+test('code mode: still blocks everything dangerous', () => {
+  const r = sanitizeRich('<h2 onclick="x()" class="a" id="b">T</h2><script>alert(1)</script><style>p{color:red}</style><form><input name="x"><button>Go</button></form><svg onload="x()"></svg><object data="x"></object>' +
+    '<a href="javascript:alert(1)">x</a><p style="position:fixed;top:0;background:url(https://evil.com/x.png);width:100vw;height:9999px">p</p><img src="data:image/png;base64,AAA" alt=""><iframe src="https://evil.com"></iframe><video src="https://a.com/v.mp4"></video><link rel="stylesheet" href="x"><meta http-equiv="refresh" content="0">');
+  for (const bad of ['script', 'onclick', 'class=', 'id=', '<style', '<form', '<input', '<button', '<svg', 'onload', '<object', 'javascript:', 'position', 'url(', 'height', 'data:', '<iframe', '<video', '<link', '<meta']) {
+    assert.ok(!r.html.includes(bad), `"${bad}" should be gone: ${r.html}`);
+  }
+  assert.ok(r.removed.some(t => /style> blocks/.test(t)) && r.removed.length > 6);
+});
+
+test('code mode: only the site layout tags are refused (header/footer/nav/main), YouTube and Vimeo embeds work', () => {
+  const r = sanitizeRich('<header>H</header><nav>N</nav><main>M</main><footer>F</footer><iframe src="https://www.youtube.com/embed/abc" width="560" height="315" allowfullscreen></iframe><iframe src="https://player.vimeo.com/video/1"></iframe><iframe src="https://evil.com/x"></iframe>');
+  assert.ok(!/<(header|nav|main|footer)/.test(r.html));
+  assert.equal((r.html.match(/<iframe/g) || []).length, 2);
+  assert.ok(r.removed.some(t => /only YouTube and Vimeo/.test(t)));
+});
+
+test('code mode: a full pasted web page keeps only the article, head/title text never leaks', () => {
+  const r = sanitizeRich('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>SECRET TITLE</title><style>body{background:red}</style><script>x()</script></head><body style="margin:0"><h1>Page</h1><p>Body</p></body></html>');
+  assert.equal(r.html, '<h2>Page</h2><p>Body</p>'.replace('<h2>', '<h2>'));
+  assert.ok(!/SECRET|background/.test(r.html));
+});
+
+test('code mode: unknown tags keep their text and are reported, nothing crashes', () => {
+  const r = sanitizeRich('<p>a <foo-bar>kept text</foo-bar> <blink>b</blink></p>');
+  assert.equal(r.html, '<p>a kept text b</p>');
+  assert.ok(r.removed.length >= 2);
+});
+
+test('code mode: h1 becomes h2, h3-h6 stay, sanitising twice gives the same HTML', () => {
+  const once = sanitizeRich('<h1>A</h1><h2>B</h2><h3>C</h3><h4>D</h4><h5>E</h5><h6>F</h6>').html;
+  assert.equal(once, '<h2>A</h2><h2>B</h2><h3>C</h3><h4>D</h4><h5>E</h5><h6>F</h6>');
+  assert.equal(sanitizeRich(once).html, once);
+});
+
+test('code mode: wrap/unwrap are inverse, limits and empty input are safe', () => {
+  assert.equal(unwrapFull(wrapFull('<p>x</p>')), '<p>x</p>');
+  assert.equal(wrapFull(''), '');
+  assert.equal(unwrapFull(''), '');
+  assert.throws(() => sanitizeRich('a'.repeat(101 * 1024)), BlockError);
+  assert.doesNotThrow(() => sanitizeRich('a'.repeat(101 * 1024), { lenient: true }));
+  for (const i of [null, undefined, '', '<', '<<>>', '<table><tr><td>', '<p style="']) assert.doesNotThrow(() => sanitizeRich(i));
+});
+
+test('code mode: font-family is limited to safe fonts', () => {
+  assert.match(sanitizeRich('<p style="font-family:Georgia, serif">x</p>').html, /font-family:Georgia, serif/);
+  assert.match(sanitizeRich('<p style="font-family:\'Times New Roman\', serif">x</p>').html, /font-family/);
+  assert.ok(!/font-family/.test(sanitizeRich('<p style="font-family:evil-font, url(x)">x</p>').html));
+});
+
+test('published page: styled headings get ids and join the table of contents; image styles and & in URLs survive', async () => {
+  const seen = [];
+  const out = await finalizeBody('<h2 style="color:#12283d">Styled heading</h2><h2>Plain heading</h2><h3 style="color:red">Sub</h3><img src="https://a.com/p.png?x=1&amp;y=2" alt="A &amp; B" style="border-radius:10px;max-width:100%">', {
+    imgTag: async (src, alt, extra) => { seen.push({ src, alt, extra }); return `<img src="${src}" alt="${alt}" style="${extra.style}">`; },
+  });
+  assert.match(out.html, /<h2 style="color:#12283d" id="styled-heading">Styled heading<\/h2>/);
+  assert.match(out.html, /<h2 id="plain-heading">Plain heading<\/h2>/);
+  assert.match(out.html, /<h3 style="color:red" id="sub">Sub<\/h3>/);
+  assert.deepEqual(out.toc.map(t => t.id), ['styled-heading', 'plain-heading']);
+  assert.equal(seen[0].src, 'https://a.com/p.png?x=1&y=2');
+  assert.equal(seen[0].alt, 'A & B');
+  assert.equal(seen[0].extra.style, 'border-radius:10px;max-width:100%');
+});
+
+test('the AI guide: its complete HTML-code-mode example survives the code-mode sanitiser untouched', async () => {
+  const fs = await import('node:fs');
+  const md = fs.readFileSync(new URL('../docs/BLOG-AI-GUIDE.md', import.meta.url), 'utf8');
+  const examples = [...md.matchAll(/```html-full\n([\s\S]*?)```/g)].map(m => m[1].trim());
+  assert.equal(examples.length, 1);
+  const r = sanitizeRich(examples[0]);
+  assert.deepEqual(r.removed, []);
+  assert.equal(r.html, examples[0]);
+  // every tag the guide says is allowed really is kept
+  const listed = (md.match(/Allowed tags: ([^\n]+?)\. An `iframe`/) || [])[1].match(/`([^`]+)`/)[1].split(' ');
+  assert.ok(listed.length > 50);
+  const bare = ['wbr'];
+  for (const tag of listed.filter(t => !['iframe', 'img', 'col', 'br', 'hr'].includes(t) && !bare.includes(t))) {
+    const out = sanitizeRich(`<${tag}>x</${tag}>`).html;
+    assert.ok(out.includes(`<${tag}`), `<${tag}> is listed as allowed but was removed: ${out}`);
+  }
+});

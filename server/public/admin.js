@@ -71,8 +71,10 @@
   if (hbBtn) { hbBtn.setAttribute('title', 'Insert HTML block (code with inline CSS)'); hbBtn.setAttribute('aria-label', 'Insert HTML block'); }
   // On load, <div class="html-block"> from the database becomes a block card again.
   quill.clipboard.addMatcher('div.html-block', function (node) { return new Delta().insert({ htmlblock: node.innerHTML }); });
+  var modeInput = $('bodyMode'), fullCode = $('fullCode');
+  var mode = modeInput.value === 'html' ? 'html' : 'visual'; // 'html' = the whole article is code (see HTML code mode below)
   var initial = $('initialBody').value;
-  if (initial) quill.setContents(quill.clipboard.convert({ html: initial }), 'silent');
+  if (initial && mode === 'visual') quill.setContents(quill.clipboard.convert({ html: initial }), 'silent');
   var dirty = false;
   quill.on('text-change', function (d, o, source) { if (source === 'user') dirty = true; });
   form.addEventListener('input', function () { dirty = true; });
@@ -116,10 +118,10 @@
   }
   function setWidth(w) {
     $('hbFrameWrap').classList.toggle('mobile', w === 'mobile');
-    Array.prototype.forEach.call(document.querySelectorAll('.hb-seg button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-w') === w)); });
+    Array.prototype.forEach.call($('hbDialog').querySelectorAll('.hb-seg button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-w') === w)); });
   }
-  function showNotes(kind, items, title) {
-    var n = $('hbNotes'); n.className = 'hb-notes ' + kind; n.innerHTML = '';
+  function showNotes(kind, items, title, id) {
+    var n = $(id || 'hbNotes'); n.className = 'hb-notes ' + kind; n.innerHTML = '';
     var h = document.createElement('strong'); h.textContent = title; n.appendChild(h);
     if (items && items.length) { var ul = document.createElement('ul'); items.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }); n.appendChild(ul); }
   }
@@ -162,7 +164,7 @@
     $('hbDialog').addEventListener('cancel', function (e) { e.preventDefault(); closeBlockDialog(false); }); // Esc key
     $('hbCode').addEventListener('input', function () { size(); if (hb && hb.checkedFor !== null && $('hbCode').value !== hb.checkedFor) { $('hbInsert').disabled = true; } });
     $('hbCode').addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); preview(); } });
-    Array.prototype.forEach.call(document.querySelectorAll('.hb-seg button'), function (b) { b.addEventListener('click', function () { setWidth(b.getAttribute('data-w')); }); });
+    Array.prototype.forEach.call($('hbDialog').querySelectorAll('.hb-seg button'), function (b) { b.addEventListener('click', function () { setWidth(b.getAttribute('data-w')); }); });
     $('hbTpl').addEventListener('change', function () {
       var opt = this.options[this.selectedIndex], html = opt && opt.getAttribute('data-html');
       if (!html) return;
@@ -187,6 +189,60 @@
       else openBlockDialog(blot);
     });
   }
+
+  // ---- HTML code mode: the whole article as HTML with inline CSS, code on the left, sandboxed preview on the right ----
+  var fullBusy = false;
+  function fullSize() {
+    var n = new Blob([fullCode.value]).size, el = $('fullSize');
+    el.textContent = (n / 1024).toFixed(1) + ' / 100 KB'; el.className = n > 102400 ? 'over' : '';
+  }
+  function fullPreview() {
+    if (fullBusy) return;
+    var value = fullCode.value;
+    if (!value.trim()) { showNotes('warn', [], 'Paste or write some HTML first.', 'fullNotes'); return; }
+    fullBusy = true; $('fullPreview').disabled = true;
+    var body = new URLSearchParams({ html: value, mode: 'full', _csrf: csrf });
+    fetch('/admin/html-check', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf, 'Content-Type': 'application/x-www-form-urlencoded' }, body: body })
+      .then(function (r) { return r.json().catch(function () { throw new Error(r.status === 403 ? 'Your login expired. Copy your code, refresh the page and log in again.' : 'The server sent an unexpected answer. Try again.'); }); })
+      .then(function (j) {
+        $('fullHtml').value = value; $('fullEmpty').hidden = true; $('fullForm').submit();
+        if (!j.ok) { showNotes('warn', [], j.error || 'Could not check this HTML.', 'fullNotes'); return; }
+        if (j.removed && j.removed.length) showNotes('warn', j.removed, 'Shown on the right as it will appear. We changed your code to keep the page safe and the layout intact:', 'fullNotes');
+        else showNotes('good', [], 'Looks good. Nothing was removed.', 'fullNotes');
+      })
+      .catch(function (e) { showNotes('warn', [], e && e.message ? e.message : 'Could not reach the server. Check your connection and try again.', 'fullNotes'); })
+      .then(function () { fullBusy = false; $('fullPreview').disabled = false; });
+  }
+  function visualToCode() {
+    var hasImg = quill.root.querySelector('img, .hb-card');
+    var html = (quill.getText().trim() === '' && !hasImg) ? '' : quill.getSemanticHTML();
+    return html.replace(/<!--hb-->([\s\S]*?)<!--\/hb-->/g, '$1').replace(/&nbsp;/g, ' '); // blocks become plain parts of the article
+  }
+  function setMode(next) {
+    if (next === mode) return;
+    if (next === 'html') {
+      fullCode.value = visualToCode();
+    } else {
+      if (fullCode.value.trim() && !confirm('Switch to the visual editor? It cannot hold custom CSS (styled tables, coloured boxes), so that styling is lost. Text, headings, lists, links and images are kept.')) return;
+      quill.setContents(quill.clipboard.convert({ html: fullCode.value }), 'silent');
+    }
+    mode = next; modeInput.value = next; dirty = true;
+    $('visualWrap').hidden = next !== 'visual'; $('htmlWrap').hidden = next !== 'html';
+    $('modeVisual').setAttribute('aria-pressed', String(next === 'visual')); $('modeHtml').setAttribute('aria-pressed', String(next === 'html'));
+    if (next === 'html') { fullSize(); if (fullCode.value.trim()) fullPreview(); }
+  }
+  $('modeVisual').addEventListener('click', function () { setMode('visual'); });
+  $('modeHtml').addEventListener('click', function () { setMode('html'); });
+  $('fullPreview').addEventListener('click', fullPreview);
+  fullCode.addEventListener('input', fullSize);
+  fullCode.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); fullPreview(); } });
+  Array.prototype.forEach.call($('fullSeg').querySelectorAll('button'), function (b) {
+    b.addEventListener('click', function () {
+      $('fullFrameWrap').classList.toggle('mobile', b.getAttribute('data-w') === 'mobile');
+      Array.prototype.forEach.call($('fullSeg').querySelectorAll('button'), function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+    });
+  });
+  if (mode === 'html') { fullCode.value = initial; fullSize(); if (initial.trim()) fullPreview(); }
 
   // ---- Slug ----
   var title = $('title'), slug = $('slug'), hint = $('slugHint').querySelector('b');
@@ -218,6 +274,7 @@
   // ---- Submit ----
   form.addEventListener('submit', function () {
     dirty = false;
+    if (mode === 'html') { $('bodyHtml').value = fullCode.value; return; } // whole article as code: the server sanitises it
     var hasImg = quill.root.querySelector('img, .hb-card');
     $('bodyHtml').value = (quill.getText().trim() === '' && !hasImg) ? '' : quill.getSemanticHTML();
   });

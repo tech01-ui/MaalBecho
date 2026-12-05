@@ -1,6 +1,7 @@
 // Admin panel HTML (server-rendered, no template engine). No inline scripts: admin.js reads data-attributes.
 import { esc } from '../build/templates.mjs';
 import { TEMPLATES } from '../build/lib/htmlblock-templates.mjs';
+import { unwrapFull } from '../build/lib/htmlblock.mjs';
 
 const fmt = d => (d ? new Date(d.replace(' ', 'T') + (d.length > 10 ? 'Z' : '')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '');
 const csrfField = t => `<input type="hidden" name="_csrf" value="${esc(t)}">`;
@@ -83,8 +84,17 @@ export function editor({ post, errors, user, csrf, isNew, msg }) {
   <label>Title<input id="title" name="title" value="${esc(p.title)}" maxlength="120" required placeholder="e.g. How to find new distributors in India"></label>
   <label>URL ending<input id="slug" name="slug" value="${esc(p.slug)}" maxlength="80" placeholder="auto from title"><small id="slugHint">maalbecho.com/blog/<b>${esc(p.slug || 'your-title')}</b>/</small></label>
   <label>Short summary <small id="exCount" class="count"></small><textarea id="excerpt" name="excerpt" rows="3" maxlength="200" placeholder="1–2 sentences shown on the blog list and in Google results (about 150 characters).">${esc(p.excerpt)}</textarea></label>
-  <div class="field"><span class="lbl">Article <a class="hint" href="/admin/guide" target="_blank" rel="noopener">Writing guide for AI ↗</a></span><div id="editor" aria-label="Article body"></div>
-   <textarea id="initialBody" hidden>${esc(p.body_html)}</textarea><input type="hidden" id="bodyHtml" name="body_html"></div>
+  <div class="field"><span class="lbl">Article <a class="hint" href="/admin/guide" target="_blank" rel="noopener">Writing guide for AI ↗</a></span><div class="modebar" role="group" aria-label="Editing mode"><button type="button" id="modeVisual" aria-pressed="${p.body_mode === 'html' ? 'false' : 'true'}">Visual editor</button><button type="button" id="modeHtml" aria-pressed="${p.body_mode === 'html' ? 'true' : 'false'}">HTML code</button><small class="muted">Paste a whole article with inline CSS in <b>HTML code</b>.</small></div>
+   <div id="visualWrap"${p.body_mode === 'html' ? ' hidden' : ''}><div id="editor" aria-label="Article body"></div></div>
+   <div id="htmlWrap" class="hf"${p.body_mode === 'html' ? '' : ' hidden'}>
+    <div class="hf-left"><textarea id="fullCode" spellcheck="false" autocomplete="off" aria-label="Article HTML code" placeholder="Paste or write the whole article as HTML. Use inline style=&quot;…&quot; for any CSS (tables, boxes, colours). Headings h2/h3 build the table of contents."></textarea>
+     <div class="hb-meta"><span id="fullSize">0 / 100 KB</span><span>Inline <code>style="…"</code> only. No scripts. <a href="/admin/guide" target="_blank" rel="noopener">Rules ↗</a></span></div></div>
+    <div class="hf-right"><div class="hb-bar"><button type="button" class="btn" id="fullPreview">Preview</button>
+      <span class="hb-seg" id="fullSeg" role="group" aria-label="Preview width"><button type="button" data-w="desktop" aria-pressed="true">Desktop</button><button type="button" data-w="mobile" aria-pressed="false">Mobile</button></span><small class="muted">Ctrl+Enter</small></div>
+     <div class="hb-framewrap" id="fullFrameWrap"><iframe id="fullFrame" name="fullFrame" sandbox="" title="Preview of the article"></iframe><p class="hb-empty" id="fullEmpty">Click <b>Preview</b> to see how the article will look on the blog.</p></div>
+     <div id="fullNotes" class="hb-notes" role="status" aria-live="polite"></div></div>
+   </div>
+   <textarea id="initialBody" hidden>${esc(p.body_mode === 'html' ? unwrapFull(p.body_html) : p.body_html)}</textarea><input type="hidden" id="bodyHtml" name="body_html"><input type="hidden" id="bodyMode" name="body_mode" value="${p.body_mode === 'html' ? 'html' : 'visual'}"></div>
  </div>
  <aside class="side">
   <div class="card"><h2>Publishing</h2>
@@ -103,6 +113,7 @@ export function editor({ post, errors, user, csrf, isNew, msg }) {
    <div class="serp" id="serp" aria-hidden="true"><div class="u">maalbecho.com › blog › <span id="serpSlug"></span></div><div class="t" id="serpTitle"></div><div class="d" id="serpDesc"></div></div></details>
  </aside>
 </div></form>${htmlBlockDialog(csrf)}
+<form id="fullForm" method="post" action="/admin/html-frame" target="fullFrame" hidden>${csrfField(csrf)}<input type="hidden" name="mode" value="full"><input type="hidden" name="html" id="fullHtml"></form>
 <script src="/admin/assets/quill/quill.js"></script><script src="/admin/assets/admin.js"></script>`;
   return layout({ title: isNew ? 'New post' : 'Edit post', body, user, csrf, active: isNew ? 'new' : 'posts' }).replace('<link rel="stylesheet" href="/admin/assets/admin.css">', '<link rel="stylesheet" href="/admin/assets/quill/quill.snow.css"><link rel="stylesheet" href="/admin/assets/admin.css">');
 }

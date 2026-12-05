@@ -23,6 +23,7 @@ const re = s => new RegExp(`^${NOURL}${s}$`, 'i');
 const list = (item, min, max) => `${item}(?: ${item}){${min - 1},${max - 1}}`;
 const KW = (...w) => re(`(?:${w.join('|')})`);
 
+const FONT = '[\'"]?(?:Arial|Helvetica|Georgia|Verdana|Tahoma|Trebuchet MS|Times New Roman|Courier New|Archivo|system-ui|sans-serif|serif|monospace)[\'"]?';
 const spacing = re(list(`(?:${SMALL}|auto)`, 1, 4));
 const gap = re(list(SMALL, 1, 2));
 const width = re(`(?:${BIG}|auto)`);
@@ -63,6 +64,14 @@ const STYLE_RULES = {
   width: [width], 'max-width': [width], 'min-width': [width], 'min-height': [width],
   'list-style': [KW('none', 'disc', 'circle', 'square', 'decimal')],
   opacity: [re('(?:0|1|0?\\.\\d+)')],
+  'font-family': [re(`${FONT}(?:, ?${FONT}){0,4}`)],
+  'white-space': [KW('normal', 'nowrap', 'pre', 'pre-wrap', 'pre-line')],
+  'word-break': [KW('normal', 'break-word', 'break-all', 'keep-all')],
+  'overflow-wrap': [KW('normal', 'break-word', 'anywhere')],
+  'table-layout': [KW('auto', 'fixed')],
+  'border-spacing': [re(list(SMALL, 1, 2))],
+  'text-indent': [re(SMALL)],
+  'object-fit': [KW('cover', 'contain', 'fill', 'scale-down')],
 };
 
 const ALLOWED_TAGS = ['div', 'span', 'p', 'br', 'hr', 'h3', 'h4', 'strong', 'em', 'b', 'i', 'u', 'small', 'mark', 'ul', 'ol', 'li', 'a', 'img',
@@ -70,7 +79,11 @@ const ALLOWED_TAGS = ['div', 'span', 'p', 'br', 'hr', 'h3', 'h4', 'strong', 'em'
 
 const SAFE_IMG = /^(?:https:\/\/[^\s"'<>]+|\/uploads\/[\w\-./]+)$/;
 
+// Tags whose text must never leak into the page (a full HTML page pasted with <head><title>…).
+const NON_TEXT = ['script', 'style', 'textarea', 'option', 'noscript', 'title', 'head', 'template'];
+
 const BLOCK_OPTIONS = {
+  nonTextTags: NON_TEXT,
   allowedTags: ALLOWED_TAGS,
   allowedAttributes: {
     '*': ['style'],
@@ -108,12 +121,19 @@ const styleProps = html => {
   }
   return out;
 };
-function describeRemoved(input, output) {
+const BLOCK_ALIAS = { h1: 'h3', h2: 'h3', h5: 'h4', h6: 'h4' };
+function describeRemoved(input, output, alias = BLOCK_ALIAS) {
   const removed = new Set();
   const inTags = new Set([...input.matchAll(/<\s*([a-z][a-z0-9-]*)/gi)].map(m => m[1].toLowerCase()));
   const outTags = new Set([...output.matchAll(/<\s*([a-z][a-z0-9-]*)/gi)].map(m => m[1].toLowerCase()));
-  const alias = { h1: 'h3', h2: 'h3', h5: 'h4', h6: 'h4' };
-  for (const t of inTags) if (!outTags.has(t) && !alias[t]) removed.add(`<${t}> is not allowed and was removed`);
+  for (const t of inTags) {
+    if (outTags.has(t) || alias[t]) continue;
+    if (t === 'style') removed.add('<style> blocks are not supported: put the CSS inline on each element (style="…")');
+    else if (['html', 'head', 'body', 'meta', 'link', 'title'].includes(t)) removed.add(`<${t}> was removed (only the article content is kept)`);
+    else removed.add(`<${t}> is not allowed and was removed`);
+  }
+  const count = (x, re) => (x.match(re) || []).length;
+  if (count(input, /<iframe\b/gi) > count(output, /<iframe\b/gi) && outTags.has('iframe')) removed.add('An embed was removed: only YouTube and Vimeo videos are allowed');
   if (/\son[a-z]+\s*=/i.test(input)) removed.add('Event handlers such as onclick were removed');
   if (/\s(?:class|id)\s*=/i.test(input)) removed.add('class and id attributes were removed (use style="…" instead)');
   if (/javascript\s*:|vbscript\s*:|data\s*:/i.test(input)) removed.add('javascript:, vbscript: and data: links were removed');
@@ -157,3 +177,47 @@ export function sanitizeBody(body, { lenient = false } = {}) {
     return html ? wrapBlock(html) : '';
   }).join('').replace(/(?:<p>(?:\s|<br\s*\/?>)*<\/p>\s*)+$/, ''); // Quill leaves an empty last line after a block; drop it so saving twice gives identical HTML
 }
+
+// ---------------------------------------------------------------------------------------------
+// HTML code mode: the WHOLE article is written as HTML with inline CSS (not the visual editor).
+// Same safety rules as a block (no scripts, no class/id, no <style>, same style allow-list, https/uploads images),
+// but a wider set of tags, real headings (h2/h3 build the table of contents) and YouTube/Vimeo embeds.
+// Stored as <div class="html-block html-full"> ... </div> so the same layout guard CSS applies to the whole article.
+// ---------------------------------------------------------------------------------------------
+const RICH_TAGS = ['a', 'abbr', 'article', 'aside', 'b', 'blockquote', 'br', 'caption', 'cite', 'code', 'col', 'colgroup', 'dd', 'del', 'details', 'dfn', 'div', 'dl', 'dt', 'em',
+  'figcaption', 'figure', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'iframe', 'img', 'ins', 'kbd', 'li', 'mark', 'ol', 'p', 'pre', 'q', 's', 'samp', 'section', 'small', 'span',
+  'strong', 'sub', 'summary', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'time', 'tr', 'u', 'ul', 'var', 'wbr'];
+// Not allowed on purpose: header/footer/nav/main (the site's own CSS styles those tags and would restyle the page), form controls, svg, video/audio, script, style.
+
+const RICH_OPTIONS = {
+  ...BLOCK_OPTIONS,
+  allowedTags: RICH_TAGS,
+  allowedAttributes: {
+    '*': ['style', 'title', 'lang', 'dir'],
+    a: ['href'], img: ['src', 'alt', 'width', 'height'], iframe: ['src', 'width', 'height', 'allowfullscreen'],
+    th: ['colspan', 'rowspan', 'align', 'valign', 'scope'], td: ['colspan', 'rowspan', 'align', 'valign'],
+    col: ['span'], colgroup: ['span'], ol: ['start', 'reversed', 'type'], li: ['value'], details: ['open'], time: ['datetime'],
+  },
+  allowedIframeHostnames: ['www.youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com'],
+  allowIframeRelativeUrls: false,
+  // the page title is the only H1; a / img rules are shared with blocks (headings h2-h6 stay as written)
+  transformTags: { h1: 'h2', a: BLOCK_OPTIONS.transformTags.a, img: BLOCK_OPTIONS.transformTags.img },
+  exclusiveFilter: f => (f.tag === 'img' || f.tag === 'iframe') && !f.attribs.src,
+};
+
+/** Whole article as HTML -> { html (clean, no wrapper), removed }. Throws BlockError when over the size limit. */
+export function sanitizeRich(raw, { lenient = false } = {}) {
+  let input = String(raw ?? '');
+  if (lenient) input = input.slice(0, MAX_BODY_BYTES);
+  else if (Buffer.byteLength(input) > MAX_BODY_BYTES) throw new BlockError(`The article is too large (limit ${MAX_BODY_BYTES / 1024} KB of HTML).`);
+  const html = sanitizeHtml(input.replace(/<!--[\s\S]*?-->/g, ''), RICH_OPTIONS).trim();
+  return { html, removed: describeRemoved(input, html, { h1: 'h2' }) };
+}
+
+export const FULL_WRAP_OPEN = '<div class="html-block html-full">';
+export const wrapFull = html => (html ? `${FULL_WRAP_OPEN}${html}</div>` : '');
+/** Stored body -> the code shown in the editor's HTML mode. */
+export const unwrapFull = body => {
+  const s = String(body ?? '').trim();
+  return s.startsWith(FULL_WRAP_OPEN) && s.endsWith('</div>') ? s.slice(FULL_WRAP_OPEN.length, -6) : s;
+};

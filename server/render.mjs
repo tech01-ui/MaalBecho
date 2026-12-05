@@ -42,16 +42,17 @@ async function dims(v) {
   if (!dimCache.has(v.file)) { const m = await sharp(v.file).metadata().catch(() => null); dimCache.set(v.file, m ? { w: m.width, h: m.height } : null); }
   return dimCache.get(v.file);
 }
-export async function imgTag(src, alt, { sizes = '100vw', eager = false } = {}) {
+export async function imgTag(src, alt, { sizes = '100vw', eager = false, style = '' } = {}) {
   if (!src) return '';
+  const st = style ? ` style="${esc(style)}"` : ''; // inline CSS from HTML blocks / HTML code mode (already filtered by the sanitiser)
   const loading = eager ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
   const m = UP.exec(src);
   const vs = m ? variants(m[1]) : [];
-  if (!vs.length) return `<img src="${esc(src)}" alt="${esc(alt || '')}" ${loading}>`;
+  if (!vs.length) return `<img src="${esc(src)}" alt="${esc(alt || '')}"${st} ${loading}>`;
   const big = vs.at(-1), d = await dims(big);
   const wh = d ? ` width="${d.w}" height="${d.h}"` : '';
   const pick = vs.find(v => v.w >= 960) || big;
-  return `<img src="${pick.url}" srcset="${vs.map(v => `${v.url} ${v.w}w`).join(', ')}" sizes="${sizes}"${wh} alt="${esc(alt || '')}" ${loading}>`;
+  return `<img src="${pick.url}" srcset="${vs.map(v => `${v.url} ${v.w}w`).join(', ')}" sizes="${sizes}"${wh} alt="${esc(alt || '')}"${st} ${loading}>`;
 }
 function ogFor(cover) {
   const m = UP.exec(cover || '');
@@ -61,7 +62,7 @@ function ogFor(cover) {
 
 // ---------- Row -> template shape ----------
 async function shape(row) {
-  const body = await finalizeBody(row.body_html, { imgTag: (src, alt) => imgTag(src, alt, { sizes: '(max-width: 760px) 100vw, 720px' }) });
+  const body = await finalizeBody(row.body_html, { imgTag: (src, alt, extra) => imgTag(src, alt, { sizes: '(max-width: 760px) 100vw, 720px', ...extra }) });
   const date = row.published_at.slice(0, 10), updated = row.updated_at.slice(0, 10);
   return {
     title: row.title, slug: row.slug, date, updated: updated > date ? updated : null, lastmod: updated, author: row.author_name,

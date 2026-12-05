@@ -76,3 +76,14 @@ dialog.hb::backdrop{background:#12283d99}
 .card.guide table{font-size:14px}.card.guide h2{font-size:22px;margin:26px 0 10px}.card.guide h3{font-size:18px;margin:20px 0 8px}
 @media(max-width:860px){.hb-body{grid-template-columns:1fr}#hbCode,.hb-framewrap{min-height:260px}dialog.hb{width:100vw;max-height:100vh;border-radius:0}}
 input[hidden]{display:none}
+
+/* ---- HTML code mode (whole article as code) ---- */
+.modebar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 10px}
+.modebar button{border:1px solid #bdcbd5;background:#fff;border-radius:7px;padding:8px 14px;font:700 14px Arial,sans-serif;cursor:pointer;color:var(--navy)}
+.modebar button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.hf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.hf[hidden],#visualWrap[hidden]{display:none}
+.hf-left,.hf-right{display:flex;flex-direction:column;min-width:0}
+#fullCode{flex:1;min-height:560px;font:13px/1.5 Consolas,'Courier New',monospace;white-space:pre;overflow:auto;resize:vertical;tab-size:2;margin-top:0;background:#fbfcfd}
+.hf .hb-framewrap{min-height:560px}.hf .hb-framewrap iframe{min-height:560px}
+@media(max-width:1100px){.hf{grid-template-columns:1fr}#fullCode,.hf .hb-framewrap,.hf .hb-framewrap iframe{min-height:360px}}

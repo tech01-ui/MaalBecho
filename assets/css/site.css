@@ -263,3 +263,12 @@ footer p a{color:#f9b17b;text-decoration:none}footer p a:hover{text-decoration:u
   .html-block [style*="width"]{width:auto!important}
   .html-block [style*="min-width"]{min-width:0!important}
 }
+
+/* HTML code mode: the whole article is wrapped in .html-block.html-full, so it keeps the article's own type size and spacing. */
+.prose .html-block.html-full{margin:0;font-size:inherit;line-height:inherit}
+.html-block section{padding:0}
+.html-block details{border-bottom:1px solid var(--line);padding:14px 0}
+.html-block summary{font-size:inherit}
+.html-block pre{overflow-x:auto;background:#f0f4f6;border-radius:8px;padding:14px;font-size:14px;max-width:100%}
+.html-block iframe{max-width:100%;border:0}
+.html-block dl{margin:0 0 22px}.html-block dt{font-weight:700}.html-block dd{margin:0 0 10px 20px}
