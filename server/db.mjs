@@ -49,6 +49,10 @@ const MIGRATIONS = [
      old_slug TEXT PRIMARY KEY,
      post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE
    );`,
+  // 2: posts can be written in the visual editor ('visual') or as whole-article HTML code ('html')
+  `ALTER TABLE posts ADD COLUMN body_mode TEXT NOT NULL DEFAULT 'visual' CHECK (body_mode IN ('visual','html'));`,
+  // 3: page builder posts keep their section list as JSON (body_html stays the compiled, sanitised result)
+  `ALTER TABLE posts ADD COLUMN body_json TEXT NOT NULL DEFAULT '';`,
 ];
 const current = db.pragma('user_version', { simple: true });
 for (let v = current; v < MIGRATIONS.length; v++) {
@@ -99,12 +103,12 @@ export const posts = {
     return db.prepare(`SELECT id, slug, title, status, published_at, updated_at, author_name FROM posts
                        ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY updated_at DESC, id DESC`).all(...a);
   },
-  insert: p => db.prepare(`INSERT INTO posts (slug, title, excerpt, body_html, cover_path, cover_alt, tags, author_id, author_name, status, published_at, seo_title, seo_description)
-    VALUES (@slug, @title, @excerpt, @body_html, @cover_path, @cover_alt, @tags, @author_id, @author_name, @status, @published_at, @seo_title, @seo_description)`)
-    .run({ ...p, tags: JSON.stringify(p.tags || []) }).lastInsertRowid,
-  update: (id, p) => db.prepare(`UPDATE posts SET slug=@slug, title=@title, excerpt=@excerpt, body_html=@body_html, cover_path=@cover_path, cover_alt=@cover_alt,
+  insert: p => db.prepare(`INSERT INTO posts (slug, title, excerpt, body_html, body_mode, body_json, cover_path, cover_alt, tags, author_id, author_name, status, published_at, seo_title, seo_description)
+    VALUES (@slug, @title, @excerpt, @body_html, @body_mode, @body_json, @cover_path, @cover_alt, @tags, @author_id, @author_name, @status, @published_at, @seo_title, @seo_description)`)
+    .run({ body_mode: 'visual', body_json: '', ...p, tags: JSON.stringify(p.tags || []) }).lastInsertRowid,
+  update: (id, p) => db.prepare(`UPDATE posts SET slug=@slug, title=@title, excerpt=@excerpt, body_html=@body_html, body_mode=@body_mode, body_json=@body_json, cover_path=@cover_path, cover_alt=@cover_alt,
     tags=@tags, status=@status, published_at=@published_at, seo_title=@seo_title, seo_description=@seo_description, updated_at=datetime('now') WHERE id=@id`)
-    .run({ ...p, id, tags: JSON.stringify(p.tags || []) }),
+    .run({ body_mode: 'visual', body_json: '', ...p, id, tags: JSON.stringify(p.tags || []) }),
   delete: id => db.prepare('DELETE FROM posts WHERE id = ?').run(id),
   slugTaken: (slug, exceptId = 0) => !!db.prepare('SELECT 1 FROM posts WHERE slug = ? AND id != ?').get(slug, exceptId)
     || !!db.prepare('SELECT 1 FROM redirects WHERE old_slug = ? AND post_id != ?').get(slug, exceptId),

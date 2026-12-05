@@ -37,20 +37,23 @@ export const plainText = html => String(html || '').replace(/<[^>]+>/g, ' ').rep
 export async function finalizeBody(html, { imgTag } = {}) {
   const used = new Set();
   const toc = [];
-  html = html.replace(/<(h[23])>([\s\S]*?)<\/\1>/g, (m, tag, inner) => {
+  // Headings may carry attributes (a styled <h2 style="…"> from an HTML block or HTML code mode); the id is added after them.
+  html = html.replace(/<(h[23])((?:\s[^>]*)?)>([\s\S]*?)<\/\1>/g, (m, tag, attrs, inner) => {
     const text = plainText(inner);
     let id = slugify(text) || 'section'; let n = 2;
     while (used.has(id)) id = `${slugify(text)}-${n++}`;
     used.add(id);
     if (tag === 'h2') toc.push({ id, text });
-    return `<${tag} id="${id}">${inner}</${tag}>`;
+    return `<${tag}${attrs} id="${id}">${inner}</${tag}>`;
   });
   if (imgTag) {
     for (const m of [...html.matchAll(/<img([^>]*?)\/?>/g)]) {
-      const src = (m[1].match(/src="([^"]*)"/) || [])[1];
-      const alt = ((m[1].match(/alt="([^"]*)"/) || [])[1] || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"');
-      const tag = await imgTag(src, alt);
-      if (tag) html = html.replace(m[0], tag);
+      const unescape = s => (s || '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+      const src = unescape((m[1].match(/\ssrc="([^"]*)"/) || [])[1]);
+      const alt = unescape((m[1].match(/alt="([^"]*)"/) || [])[1]);
+      const style = unescape((m[1].match(/\sstyle="([^"]*)"/) || [])[1]); // inline CSS from HTML blocks must survive the image pipeline
+      const tag = await imgTag(src, alt, style ? { style } : {});
+      if (tag) html = html.replace(m[0], () => tag);
     }
   }
   // External links open safely; internal links stay.

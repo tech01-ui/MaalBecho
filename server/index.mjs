@@ -10,7 +10,11 @@ import * as A from './auth.mjs';
 import * as R from './render.mjs';
 import * as V from './views.mjs';
 import { saveUpload, MAX_BYTES } from './images.mjs';
-import { sanitize, slugify, plainText } from '../build/lib/content.mjs';
+import { slugify, plainText } from '../build/lib/content.mjs';
+import { sanitizeBody, sanitizeBlock, sanitizeRich, wrapBlock, wrapFull, BlockError } from '../build/lib/htmlblock.mjs';
+import { normalizeSections, compileSections, emptyNotes } from '../build/lib/sections.mjs';
+import { marked } from 'marked';
+import { esc } from '../build/templates.mjs';
 import { seedIfEmpty } from './seed.mjs';
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -31,6 +35,9 @@ app.use((req, res, next) => {
 
 // ---------- Static: uploads (nginx normally serves these directly) ----------
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '365d', immutable: true, index: false, dotfiles: 'ignore' }));
+
+// Local development only: nginx serves /assets/ in production, so the draft preview and HTML-block preview get the site CSS.
+if (process.env.NODE_ENV !== 'production') app.use('/assets', express.static(path.join(ROOT, 'assets'), { index: false, dotfiles: 'ignore' }));
 
 // ---------- Public blog ----------
 function send(req, res, body, type = 'text/html; charset=utf-8', status = 200) {
@@ -111,12 +118,36 @@ function parsePost(b, id = 0) {
   const tags = [...new Set(s(b.tags, 300).split(',').map(t => t.trim().slice(0, 30)).filter(Boolean))].slice(0, 5);
   const date = /^\d{4}-\d{2}-\d{2}$/.test(b.published_at || '') && !isNaN(new Date(b.published_at)) ? b.published_at : todayIST();
   const cover = COVER_RE.test(b.cover_path || '') ? b.cover_path : '';
+  // Quill turns every space into &nbsp; which stops lines wrapping, so they become normal spaces.
+  // HTML blocks (<!--hb-->…<!--/hb-->) are sanitised one by one; if a limit is hit the post is not saved and the writer sees why.
+  // HTML code mode: the whole article is HTML with inline CSS. It is sanitised in one go and stored wrapped in .html-full.
+  // Page builder ('sections'): the section list is saved as JSON and compiled to HTML here, so the stored article always matches the form values.
+  const builder = b.body_mode === 'sections';
+  const body_mode = b.body_mode === 'html' || builder ? 'html' : 'visual';
+  let body_json = '', sectionErrors = [];
+  let rawBody = String(b.body_html ?? '');
+  if (builder) {
+    const n = normalizeSections(String(b.body_json ?? '').slice(0, 2 * 1024 * 1024));
+    sectionErrors = n.errors; body_json = n.sections.length ? JSON.stringify(n.sections) : '';
+    rawBody = compileSections(n.sections);
+  }
+  let body_html, blockError = '';
+  const clean = lenient => (body_mode === 'html'
+    ? wrapFull(sanitizeRich(rawBody, { lenient }).html)
+    : sanitizeBody(rawBody.replace(/&nbsp;/g, ' '), { lenient }));
+  try { body_html = clean(false); } catch (e) {
+    if (!(e instanceof BlockError)) throw e;
+    blockError = e.message;
+    body_html = clean(true); // keep what was written so the editor can show it again
+  }
   const post = {
-    title, slug: slugify(s(b.slug, 80)) || slugify(title), excerpt: s(b.excerpt, 200), body_html: sanitize(String(b.body_html ?? '').replace(/&nbsp;/g, ' ')), // Quill turns every space into &nbsp; which stops lines wrapping
+    title, slug: slugify(s(b.slug, 80)) || slugify(title), excerpt: s(b.excerpt, 200), body_html, body_mode, body_json,
     cover_path: cover, cover_alt: s(b.cover_alt, 140), tags, published_at: date,
     status: b.action === 'publish' ? 'published' : 'draft', seo_title: s(b.seo_title, 70), seo_description: s(b.seo_description, 200),
   };
   const errors = [];
+  if (blockError) errors.push(blockError);
+  errors.push(...sectionErrors);
   if (!title) errors.push('Add a title.');
   if (post.slug.length < 3) errors.push('The URL ending needs at least 3 letters or numbers.');
   else if (RESERVED.has(post.slug)) errors.push(`“${post.slug}” is reserved. Choose a different URL ending.`);
@@ -128,7 +159,7 @@ function parsePost(b, id = 0) {
   }
   return { post, errors };
 }
-const blank = () => ({ title: '', slug: '', excerpt: '', body_html: '', cover_path: '', cover_alt: '', tags: [], published_at: todayIST(), status: 'draft', seo_title: '', seo_description: '' });
+const blank = () => ({ title: '', slug: '', excerpt: '', body_html: '', body_mode: 'visual', body_json: '', cover_path: '', cover_alt: '', tags: [], published_at: todayIST(), status: 'draft', seo_title: '', seo_description: '' });
 
 admin.get('/posts/new', (req, res) => res.send(V.editor({ post: blank(), errors: [], user: req.user, csrf: req.csrf, isNew: true })));
 admin.post('/posts', (req, res) => {
@@ -176,6 +207,91 @@ admin.post('/upload', (req, res) => {
     try { res.json(await saveUpload(req.file?.buffer)); }
     catch (e) { res.status(400).json({ error: e.message }); }
   });
+});
+
+// ----- HTML blocks: check + side-by-side preview -----
+const hbHits = new Map(); // user id -> recent request times (simple per-user rate limit)
+function hbLimited(req) {
+  const now = Date.now(), list = (hbHits.get(req.user.id) || []).filter(t => now - t < 60000);
+  list.push(now); hbHits.set(req.user.id, list);
+  return list.length > 60;
+}
+const hbInput = req => String(req.body?.html ?? '').slice(0, 200 * 1024); // hard cap before any parsing; the real limit (20 KB) is enforced by sanitizeBlock
+
+// JSON: the cleaned HTML that would be saved + what was removed. The editor stores the cleaned HTML in the block.
+admin.post('/html-check', (req, res) => {
+  if (hbLimited(req)) return res.status(429).json({ ok: false, error: 'Too many previews. Wait a minute and try again.' });
+  try {
+    const { html, removed } = (req.body.mode === 'full' ? sanitizeRich : sanitizeBlock)(hbInput(req));
+    if (!html) return res.json({ ok: false, error: 'Nothing to show yet. Type some HTML first.' });
+    res.json({ ok: true, html, removed });
+  } catch (e) {
+    if (e instanceof BlockError) return res.json({ ok: false, error: e.message });
+    console.error(e);
+    res.json({ ok: false, error: 'Could not check this HTML. Try again.' });
+  }
+});
+
+// The rendered preview: loaded in a sandboxed iframe (no scripts, no cookies). Same site CSS and article wrapper as the live page.
+const cssVersion = () => crypto.createHash('md5').update(fs.readFileSync(path.join(ROOT, 'assets/css/site.css'))).digest('hex').slice(0, 8);
+const frameMsg = text => `<p style="font:14px Arial,sans-serif;color:#8a3d0a;background:#fff3e8;border:1px solid #f3c9a4;border-radius:8px;padding:12px">${esc(text)}</p>`;
+admin.post('/html-frame', (req, res) => {
+  res.set({
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data:; frame-ancestors 'self'; base-uri 'none'",
+  });
+  let inner;
+  if (hbLimited(req)) inner = frameMsg('Too many previews. Wait a minute and try again.');
+  else {
+    try {
+      const full = req.body.mode === 'full';
+      const { html } = (full ? sanitizeRich : sanitizeBlock)(hbInput(req));
+      inner = html ? (full ? wrapFull(html) : wrapBlock(html)) : frameMsg('Nothing to show yet. Type some HTML first.');
+    } catch (e) { inner = frameMsg(e instanceof BlockError ? e.message : 'Could not render this HTML.'); }
+  }
+  res.type('html').send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,900&display=swap"><link rel="stylesheet" href="/assets/css/site.css?v=${cssVersion()}">
+<base target="_blank"></head><body style="padding:20px 18px"><div class="prose">${inner}</div></body></html>`);
+});
+
+
+// ----- Page builder: live preview of the whole post page (unsaved), and a compile check -----
+// The editor posts its current form; the post is rendered with the real public template and shown in a sandboxed iframe.
+admin.post('/live-preview', wrap(async (req, res) => {
+  res.set({
+    'X-Frame-Options': 'SAMEORIGIN', 'Cache-Control': 'no-store',
+    'Content-Security-Policy': "sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; frame-ancestors 'self'; base-uri 'none'",
+  });
+  if (hbLimited(req)) return res.type('html').send(frameMsg('Too many previews. Wait a minute and try again.'));
+  try {
+    const { post } = parsePost({ ...req.body, action: 'draft' });
+    const d = todayIST();
+    const row = { ...post, id: 0, author_name: req.user.name, updated_at: d, published_at: post.published_at || d, status: 'draft' };
+    if (!row.title) row.title = 'Untitled post';
+    if (!row.slug || row.slug.length < 3) row.slug = 'preview';
+    let html = await R.renderPreview(row);
+    html = html.replace(/PREVIEW: [^<]*/, 'LIVE PREVIEW of your unsaved changes. Nothing is published.').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<a(\s[^>]*?)href="(\/[^"]*|#[^"]*)"/g, '<a$1href="#" data-x="$2"');
+    res.type('html').send(html);
+  } catch (e) { console.error(e); res.type('html').send(frameMsg('Could not build the preview. Check the article and try again.')); }
+}));
+admin.post('/sections-check', (req, res) => {
+  const n = normalizeSections(String(req.body?.body_json ?? '').slice(0, 2 * 1024 * 1024));
+  let html = '';
+  try { html = sanitizeRich(compileSections(n.sections)).html; } catch { /* limits are reported on save */ }
+  res.json({ ok: !n.errors.length, errors: n.errors, notes: emptyNotes(n.sections), html });
+});
+
+// ----- AI writing guide (plain text for pasting into an AI, and a readable page) -----
+const GUIDE_FILE = path.join(ROOT, 'server/docs/BLOG-AI-GUIDE.md');
+const readGuide = () => { try { return fs.readFileSync(GUIDE_FILE, 'utf8'); } catch { return null; } };
+admin.get('/guide.md', (req, res) => {
+  const md = readGuide();
+  if (md === null) return res.status(404).type('text').send('Guide not found.');
+  res.type('text/plain; charset=utf-8').send(md);
+});
+admin.get('/guide', (req, res) => {
+  const md = readGuide();
+  res.send(V.guidePage({ html: md === null ? '<p>The guide file is missing on the server.</p>' : marked.parse(md), user: req.user, csrf: req.csrf }));
 });
 
 // ----- Users (admin) + account -----

@@ -248,3 +248,31 @@ img{max-width:100%;height:auto}
 .case-card .text-link{margin-top:auto}
 
 footer p a{color:#f9b17b;text-decoration:none}footer p a:hover{text-decoration:underline}
+
+/* HTML blocks inside blog posts: hand-written HTML with inline styles. The wrapper keeps it inside the article column. */
+.article-wrap>*{min-width:0}
+.prose .html-block{display:flow-root;max-width:100%;margin:28px 0;overflow-x:auto;isolation:isolate;font-size:16px;line-height:1.6;overflow-wrap:anywhere}
+.html-block *{max-width:100%;box-sizing:border-box}
+.html-block img{height:auto;display:block}
+.html-block table{display:block;overflow-x:auto;margin:0}
+.html-block h3,.html-block h4{scroll-margin-top:100px}
+.html-block>:first-child{margin-top:0}.html-block>:last-child{margin-bottom:0}
+@media(max-width:640px){
+  .html-block [style*="grid-template-columns"]{grid-template-columns:1fr!important}
+  .html-block [style*="flex"]{flex-wrap:wrap}
+  .html-block [style*="width"]{width:auto!important}
+  .html-block [style*="min-width"]{min-width:0!important}
+}
+
+/* HTML code mode: the whole article is wrapped in .html-block.html-full, so it keeps the article's own type size and spacing. */
+.prose .html-block.html-full{margin:0;font-size:inherit;line-height:inherit}
+.html-block section{padding:0}
+.html-block details{border-bottom:1px solid var(--line);padding:14px 0}
+.html-block summary{font-size:inherit}
+.html-block pre{overflow-x:auto;background:#f0f4f6;border-radius:8px;padding:14px;font-size:14px;max-width:100%}
+.html-block iframe{max-width:100%;border:0}
+.html-block dl{margin:0 0 22px}.html-block dt{font-weight:700}.html-block dd{margin:0 0 10px 20px}
+
+/* Long articles: the sticky sidebar never grows taller than the screen; it scrolls inside itself so every link stays reachable. */
+.toc{max-height:calc(100vh - 140px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.toc a{overflow-wrap:anywhere}
