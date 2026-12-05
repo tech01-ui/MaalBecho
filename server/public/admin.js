@@ -8,6 +8,15 @@
     if (msg && !confirm(msg)) e.preventDefault();
   });
 
+  // "Copy instructions" on the AI guide page.
+  var guideCopy = document.getElementById('guideCopy');
+  if (guideCopy) guideCopy.addEventListener('click', function () {
+    fetch('/admin/guide.md', { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error(); return r.text(); })
+      .then(function (t) { return navigator.clipboard.writeText(t); })
+      .then(function () { guideCopy.textContent = 'Copied ✓'; setTimeout(function () { guideCopy.textContent = 'Copy instructions'; }, 2500); })
+      .catch(function () { alert('Could not copy. Use "Download .md" instead.'); });
+  });
+
   var form = document.getElementById('postForm');
   if (!form || !window.Quill) return;
   var csrf = form.getAttribute('data-csrf');
@@ -24,12 +33,44 @@
       .then(function (j) { if (j.error) throw new Error(j.error); return j; });
   }
 
+  // ---- HTML block (custom Quill block) ----
+  // The editor only shows a small card. The cleaned HTML lives in data-src and is saved as <!--hb-->…<!--/hb-->;
+  // the server sanitises it again, so what is published is always what the preview showed.
+  var MAX_BLOCKS = 8;
+  var hasDialog = typeof HTMLDialogElement === 'function' && !!$('hbDialog') && typeof $('hbDialog').showModal === 'function';
+  var BlockEmbed = Quill.import('blots/block/embed');
+  var Delta = Quill.import('delta');
+  function cardText(src) {
+    try { return (new DOMParser().parseFromString(src.replace(/<\/(p|div|h3|h4|li|td|th|tr|figcaption|blockquote)>/gi, ' </$1>'), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 90); } catch (e) { return ''; }
+  }
+  class HtmlBlock extends BlockEmbed {
+    static create(value) {
+      var node = super.create();
+      var src = String(value || '');
+      node.setAttribute('contenteditable', 'false');
+      node.setAttribute('data-src', src);
+      var t = cardText(src);
+      node.innerHTML = '<span class="hb-tag">&lt;/&gt; HTML block</span><span class="hb-txt"></span><span class="hb-acts"><button type="button" data-hb="edit">Edit</button><button type="button" data-hb="remove">Remove</button></span>';
+      node.querySelector('.hb-txt').textContent = t ? '“' + t + (t.length >= 90 ? '…' : '') + '”' : '(no text)';
+      return node;
+    }
+    static value(node) { return node.getAttribute('data-src') || ''; }
+    html() { return '<!--hb-->' + (this.domNode.getAttribute('data-src') || '') + '<!--/hb-->'; }
+  }
+  HtmlBlock.blotName = 'htmlblock'; HtmlBlock.tagName = 'div'; HtmlBlock.className = 'hb-card';
+  Quill.register(HtmlBlock, true);
+
   // ---- Visual editor ----
+  var toolbarRow = ['blockquote', 'link', 'image'].concat(hasDialog ? ['htmlblock'] : []);
   var quill = new Quill('#editor', {
     theme: 'snow', placeholder: 'Write your article here…',
-    modules: { toolbar: { container: [[{ header: [2, 3, false] }], ['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], ['blockquote', 'link', 'image'], ['clean']],
-      handlers: { image: pickImage } } }
+    modules: { toolbar: { container: [[{ header: [2, 3, false] }], ['bold', 'italic', 'underline'], [{ list: 'ordered' }, { list: 'bullet' }], toolbarRow, ['clean']],
+      handlers: { image: pickImage, htmlblock: function () { openBlockDialog(null); } } } }
   });
+  var hbBtn = document.querySelector('.ql-htmlblock');
+  if (hbBtn) { hbBtn.setAttribute('title', 'Insert HTML block (code with inline CSS)'); hbBtn.setAttribute('aria-label', 'Insert HTML block'); }
+  // On load, <div class="html-block"> from the database becomes a block card again.
+  quill.clipboard.addMatcher('div.html-block', function (node) { return new Delta().insert({ htmlblock: node.innerHTML }); });
   var initial = $('initialBody').value;
   if (initial) quill.setContents(quill.clipboard.convert({ html: initial }), 'silent');
   var dirty = false;
@@ -49,6 +90,102 @@
       }).catch(function (e) { alert(e.message); });
     };
     inp.click();
+  }
+
+  // ---- HTML block dialog: code on the left, sandboxed preview on the right ----
+  var hb = null; // the open dialog's state
+  function openBlockDialog(blot) {
+    if (!hasDialog) return;
+    if (!blot && quill.root.querySelectorAll('.hb-card').length >= MAX_BLOCKS) { alert('An article can have at most ' + MAX_BLOCKS + ' HTML blocks.'); return; }
+    var dlg = $('hbDialog'), code = $('hbCode'), notes = $('hbNotes'), insertBtn = $('hbInsert'), frameWrap = $('hbFrameWrap');
+    var range = blot ? null : quill.getSelection(true) || { index: quill.getLength() - 1 };
+    var startCode = blot ? (blot.domNode.getAttribute('data-src') || '') : '';
+    hb = { blot: blot, index: range ? range.index : 0, startCode: startCode, ok: '', checkedFor: null, busy: false };
+    code.value = startCode;
+    $('hbTpl').value = ''; notes.innerHTML = ''; notes.className = 'hb-notes'; insertBtn.disabled = true;
+    $('hbEmpty').hidden = false; $('hbFrame').removeAttribute('src');
+    frameWrap.className = 'hb-framewrap'; setWidth('desktop');
+    size();
+    dlg.showModal();
+    code.focus();
+    if (startCode) preview(); // editing an existing block: show it straight away
+  }
+  function size() {
+    var n = new Blob([$('hbCode').value]).size, el = $('hbSize');
+    el.textContent = (n / 1024).toFixed(1) + ' / 20 KB'; el.className = n > 20480 ? 'over' : '';
+  }
+  function setWidth(w) {
+    $('hbFrameWrap').classList.toggle('mobile', w === 'mobile');
+    Array.prototype.forEach.call(document.querySelectorAll('.hb-seg button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-w') === w)); });
+  }
+  function showNotes(kind, items, title) {
+    var n = $('hbNotes'); n.className = 'hb-notes ' + kind; n.innerHTML = '';
+    var h = document.createElement('strong'); h.textContent = title; n.appendChild(h);
+    if (items && items.length) { var ul = document.createElement('ul'); items.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }); n.appendChild(ul); }
+  }
+  function preview() {
+    if (!hb || hb.busy) return;
+    var value = $('hbCode').value;
+    if (!value.trim()) { showNotes('warn', [], 'Type or paste some HTML first.'); return; }
+    hb.busy = true; $('hbPreview').disabled = true; $('hbInsert').disabled = true;
+    var body = new URLSearchParams({ html: value, _csrf: csrf });
+    fetch('/admin/html-check', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf, 'Content-Type': 'application/x-www-form-urlencoded' }, body: body })
+      .then(function (r) { return r.json().catch(function () { throw new Error(r.status === 403 ? 'Your login expired. Copy your text, refresh the page and log in again.' : 'The server sent an unexpected answer. Try again.'); }); })
+      .then(function (j) {
+        $('hbHtml').value = value; $('hbEmpty').hidden = true; $('hbForm').submit(); // the iframe shows the server-cleaned result
+        if (!j.ok) { hb.ok = ''; hb.checkedFor = null; showNotes('warn', [], j.error || 'Could not check this HTML.'); return; }
+        hb.ok = j.html; hb.checkedFor = value; $('hbInsert').disabled = false;
+        if (j.removed && j.removed.length) showNotes('warn', j.removed, 'Shown below as it will appear. We changed your code to keep the page safe:');
+        else showNotes('good', [], 'Looks good. Nothing was removed.');
+      })
+      .catch(function (e) { hb.ok = ''; showNotes('warn', [], e && e.message ? e.message : 'Could not reach the server. Check your connection and try again.'); })
+      .then(function () { if (hb) { hb.busy = false; } $('hbPreview').disabled = false; });
+  }
+  function closeBlockDialog(force) {
+    if (!hb) return;
+    if (!force && $('hbCode').value !== hb.startCode && !confirm('Discard your changes to this HTML block?')) return false;
+    $('hbDialog').close(); hb = null; return true;
+  }
+  function insertBlock() {
+    if (!hb || !hb.ok || $('hbCode').value !== hb.checkedFor) { showNotes('warn', [], 'Click Preview first, so you insert exactly what you saw.'); $('hbInsert').disabled = true; return; }
+    var html = hb.ok, idx = hb.index;
+    if (hb.blot) { idx = quill.getIndex(hb.blot); quill.deleteText(idx, 1, 'user'); }
+    quill.insertEmbed(idx, 'htmlblock', html, 'user');
+    quill.setSelection(idx + 1, 0, 'silent');
+    dirty = true; closeBlockDialog(true);
+  }
+  if (hasDialog) {
+    $('hbPreview').addEventListener('click', preview);
+    $('hbInsert').addEventListener('click', insertBlock);
+    $('hbCancel').addEventListener('click', function () { closeBlockDialog(false); });
+    $('hbClose').addEventListener('click', function () { closeBlockDialog(false); });
+    $('hbDialog').addEventListener('cancel', function (e) { e.preventDefault(); closeBlockDialog(false); }); // Esc key
+    $('hbCode').addEventListener('input', function () { size(); if (hb && hb.checkedFor !== null && $('hbCode').value !== hb.checkedFor) { $('hbInsert').disabled = true; } });
+    $('hbCode').addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); preview(); } });
+    Array.prototype.forEach.call(document.querySelectorAll('.hb-seg button'), function (b) { b.addEventListener('click', function () { setWidth(b.getAttribute('data-w')); }); });
+    $('hbTpl').addEventListener('change', function () {
+      var opt = this.options[this.selectedIndex], html = opt && opt.getAttribute('data-html');
+      if (!html) return;
+      if ($('hbCode').value.trim() && !confirm('Replace the code in the box with this template?')) { this.value = ''; return; }
+      $('hbCode').value = html; size(); $('hbInsert').disabled = true; this.value = ''; preview();
+    });
+    $('hbImg').addEventListener('click', function () { $('hbImgFile').click(); });
+    $('hbImgFile').addEventListener('change', function () {
+      var f = this.files[0], input = this; if (!f) return;
+      var alt = prompt('Describe this image in a few words (helps SEO and screen readers):', '') || '';
+      upload(f).then(function (j) {
+        var tag = '<img src="' + j.src + '" alt="' + alt.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + '" style="max-width:100%;border-radius:10px">';
+        var c = $('hbCode'), s = c.selectionStart || 0, e = c.selectionEnd || 0;
+        c.value = c.value.slice(0, s) + tag + c.value.slice(e); size(); c.focus();
+      }).catch(function (e) { alert(e.message); }).then(function () { input.value = ''; });
+    });
+    // Edit / remove buttons on a block card inside the editor.
+    quill.root.addEventListener('click', function (e) {
+      var btn = e.target.closest && e.target.closest('[data-hb]'); if (!btn) return;
+      var card = btn.closest('.hb-card'), blot = card && Quill.find(card); if (!blot) return;
+      if (btn.getAttribute('data-hb') === 'remove') { if (confirm('Remove this HTML block from the article?')) { quill.deleteText(quill.getIndex(blot), 1, 'user'); } }
+      else openBlockDialog(blot);
+    });
   }
 
   // ---- Slug ----
@@ -81,7 +218,7 @@
   // ---- Submit ----
   form.addEventListener('submit', function () {
     dirty = false;
-    var hasImg = quill.root.querySelector('img');
+    var hasImg = quill.root.querySelector('img, .hb-card');
     $('bodyHtml').value = (quill.getText().trim() === '' && !hasImg) ? '' : quill.getSemanticHTML();
   });
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });

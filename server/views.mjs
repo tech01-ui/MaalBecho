@@ -1,5 +1,6 @@
 // Admin panel HTML (server-rendered, no template engine). No inline scripts: admin.js reads data-attributes.
 import { esc } from '../build/templates.mjs';
+import { TEMPLATES } from '../build/lib/htmlblock-templates.mjs';
 
 const fmt = d => (d ? new Date(d.replace(' ', 'T') + (d.length > 10 ? 'Z' : '')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '');
 const csrfField = t => `<input type="hidden" name="_csrf" value="${esc(t)}">`;
@@ -46,6 +47,29 @@ ${rows.map(r => `<tr><td><a href="/admin/posts/${r.id}/edit"><strong>${esc(r.tit
   return layout({ title: 'Posts', body, user, csrf, active: 'posts' });
 }
 
+// Side-by-side "HTML block" dialog: code on the left, sandboxed preview on the right. Behaviour is in admin.js.
+const htmlBlockDialog = csrf => `
+<dialog id="hbDialog" class="hb" aria-labelledby="hbTitle">
+ <div class="hb-head"><h2 id="hbTitle">HTML block</h2><button type="button" class="linklike" id="hbClose">Close</button></div>
+ <div class="hb-body">
+  <div class="hb-left">
+   <div class="hb-tools"><label>Start from a template<select id="hbTpl"><option value="">Choose…</option>${TEMPLATES.map(t => `<option value="${t.id}" data-html="${esc(t.html)}">${esc(t.label)}</option>`).join('')}</select></label>
+    <button type="button" class="btn ghost sm" id="hbImg">Upload image</button><input type="file" id="hbImgFile" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>
+   <textarea id="hbCode" spellcheck="false" autocomplete="off" aria-label="HTML code" placeholder="Paste or write HTML with inline styles, for example:&#10;&lt;div style=&quot;background-color:#faf7f2;padding:20px;border-radius:12px&quot;&gt;&#10;  &lt;h3&gt;Heading&lt;/h3&gt;&#10;  &lt;p&gt;Text&lt;/p&gt;&#10;&lt;/div&gt;"></textarea>
+   <div class="hb-meta"><span id="hbSize">0 / 20 KB</span><span>Inline <code>style="…"</code> only. No scripts. <a href="/admin/guide" target="_blank" rel="noopener">Rules ↗</a></span></div>
+  </div>
+  <div class="hb-right">
+   <div class="hb-bar"><button type="button" class="btn" id="hbPreview">Preview</button>
+    <span class="hb-seg" role="group" aria-label="Preview width"><button type="button" data-w="desktop" aria-pressed="true">Desktop</button><button type="button" data-w="mobile" aria-pressed="false">Mobile</button></span>
+    <small class="muted">Ctrl+Enter</small></div>
+   <div class="hb-framewrap" id="hbFrameWrap"><iframe id="hbFrame" name="hbFrame" sandbox="" title="Preview of the HTML block"></iframe><p class="hb-empty" id="hbEmpty">Click <b>Preview</b> to see how it will look on the blog.</p></div>
+   <div id="hbNotes" class="hb-notes" role="status" aria-live="polite"></div>
+  </div>
+ </div>
+ <div class="hb-foot"><button type="button" class="btn ghost" id="hbCancel">Cancel</button><button type="button" class="btn" id="hbInsert" disabled>Insert into post</button></div>
+ <form id="hbForm" method="post" action="/admin/html-frame" target="hbFrame" hidden>${csrfField(csrf)}<input type="hidden" name="html" id="hbHtml"></form>
+</dialog>`;
+
 export function editor({ post, errors, user, csrf, isNew, msg }) {
   const p = post;
   const body = `${flash(msg)}${errList(errors)}
@@ -59,7 +83,7 @@ export function editor({ post, errors, user, csrf, isNew, msg }) {
   <label>Title<input id="title" name="title" value="${esc(p.title)}" maxlength="120" required placeholder="e.g. How to find new distributors in India"></label>
   <label>URL ending<input id="slug" name="slug" value="${esc(p.slug)}" maxlength="80" placeholder="auto from title"><small id="slugHint">maalbecho.com/blog/<b>${esc(p.slug || 'your-title')}</b>/</small></label>
   <label>Short summary <small id="exCount" class="count"></small><textarea id="excerpt" name="excerpt" rows="3" maxlength="200" placeholder="1–2 sentences shown on the blog list and in Google results (about 150 characters).">${esc(p.excerpt)}</textarea></label>
-  <div class="field"><span class="lbl">Article</span><div id="editor" aria-label="Article body"></div>
+  <div class="field"><span class="lbl">Article <a class="hint" href="/admin/guide" target="_blank" rel="noopener">Writing guide for AI ↗</a></span><div id="editor" aria-label="Article body"></div>
    <textarea id="initialBody" hidden>${esc(p.body_html)}</textarea><input type="hidden" id="bodyHtml" name="body_html"></div>
  </div>
  <aside class="side">
@@ -78,7 +102,7 @@ export function editor({ post, errors, user, csrf, isNew, msg }) {
    <label>SEO description <small id="sdCount" class="count"></small><textarea id="seoDesc" name="seo_description" rows="3" maxlength="200" placeholder="Leave blank to use the short summary">${esc(p.seo_description)}</textarea></label>
    <div class="serp" id="serp" aria-hidden="true"><div class="u">maalbecho.com › blog › <span id="serpSlug"></span></div><div class="t" id="serpTitle"></div><div class="d" id="serpDesc"></div></div></details>
  </aside>
-</div></form>
+</div></form>${htmlBlockDialog(csrf)}
 <script src="/admin/assets/quill/quill.js"></script><script src="/admin/assets/admin.js"></script>`;
   return layout({ title: isNew ? 'New post' : 'Edit post', body, user, csrf, active: isNew ? 'new' : 'posts' }).replace('<link rel="stylesheet" href="/admin/assets/admin.css">', '<link rel="stylesheet" href="/admin/assets/quill/quill.snow.css"><link rel="stylesheet" href="/admin/assets/admin.css">');
 }
@@ -106,6 +130,13 @@ export function accountPage({ user, csrf, msg, errors }) {
 <label>New password (10+ characters)<input type="password" name="next" autocomplete="new-password" minlength="10" required></label>
 <button class="btn" type="submit">Change password</button></form></div>`;
   return layout({ title: 'Account', body, user, csrf, active: 'account' });
+}
+
+export function guidePage({ html, user, csrf }) {
+  const body = `<div class="bar"><h1>Writing guide for AI</h1><div class="btns"><button type="button" class="btn" id="guideCopy">Copy instructions</button><a class="btn ghost" href="/admin/guide.md" download="maalbecho-blog-ai-guide.md">Download .md</a></div></div>
+<p class="muted">Paste these instructions into any AI together with your article content. The AI then returns text and HTML blocks that are safe to paste here.</p>
+<div class="card guide">${html}</div><script src="/admin/assets/admin.js"></script>`;
+  return layout({ title: 'Writing guide for AI', body, user, csrf });
 }
 
 export const message = (title, text) => layout({ title, body: `<div class="card login"><h1>${esc(title)}</h1><p>${esc(text)}</p><a class="btn" href="/admin/">Back to posts</a></div>` });
