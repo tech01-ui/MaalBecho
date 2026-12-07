@@ -98,3 +98,9 @@ This keeps the last 7 days (Mon…Sun are overwritten weekly). Images are plain 
 - New post: **admin → New post**, write, **Publish**. It appears on `/blog/` and in the sitemap immediately.
 - Code changes: push to `main`; the Action pulls, installs, and restarts the service. Blog data is untouched.
 - Something wrong: `journalctl -u maalbecho-blog -n 50`. If the service is down, `/blog/` and `/admin/` show a 502 but the rest of the site keeps working.
+
+---
+
+# Digital Catalog (`/tools/` and `/manufacturers/`)
+
+The Digital Catalog is a second Node service (`catalog/`, port 3200) with its own MySQL database. Set it up with **[SETUP-CATALOG.md](SETUP-CATALOG.md)**. Do the blog steps above first.

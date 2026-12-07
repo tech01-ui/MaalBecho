@@ -35,4 +35,26 @@
     var a = e.target.closest('[data-cta]');
     if (a) (window.dataLayer = window.dataLayer || []).push({ event: 'cta_click', cta_location: a.getAttribute('data-cta') });
   });
+  // Home page "Trusted by" strip: repeat the names to fill the row, then CSS scrolls exactly one set.
+  var clients = document.querySelector('.clients');
+  if (clients && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    var rows = [].slice.call(clients.querySelectorAll('.marquee'));
+    var build = function () {
+      rows.forEach(function (row) {
+        var track = row.querySelector('.marquee-track');
+        [].slice.call(track.querySelectorAll('[data-clone]')).forEach(function (n) { n.remove(); });
+        row.classList.add('js');
+        var items = [].slice.call(track.children);
+        var set = track.scrollWidth;                     // width of one set (margins included)
+        var copies = Math.max(1, Math.ceil(row.clientWidth * 2 / set));
+        for (var c = 0; c < copies; c++) items.forEach(function (li) {
+          var k = li.cloneNode(true); k.setAttribute('aria-hidden', 'true'); k.setAttribute('data-clone', ''); track.appendChild(k);
+        });
+        track.style.setProperty('--shift', set + 'px');
+        track.style.setProperty('--dur', Math.round(set / 40) + 's'); // ~40px per second
+      });
+    };
+    build();
+    var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(build, 200); });
+  }
 })();

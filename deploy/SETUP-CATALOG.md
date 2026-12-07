@@ -3,6 +3,12 @@
 The Digital Catalog is a separate Node service (port 3200) with its own MySQL database. The blog service is not touched.
 Do these steps before the first deploy that contains the `catalog/` folder. Replace `deploy` with the Linux user GitHub Actions logs in as.
 
+**Order matters:** the nginx rule that hides the code folders (`catalog`, `server`, `data`… in `deploy/nginx-blog.conf`) must be live on the server **before** the catalog code is merged to `main`. Without it, `https://maalbecho.com/catalog/config.mjs` would show source code. Check: `curl -I https://maalbecho.com/catalog/config.mjs` must say 404.
+
+**Fonts:** `sudo apt-get install -y fonts-noto-core` so share pictures and brochures can draw more letters.
+
+**Email:** add your email provider's SPF and DKIM records for `maalbecho.com`, and verify the sender address there, or confirm emails land in spam.
+
 ## 1. MySQL
 ```bash
 sudo apt-get install -y mysql-server

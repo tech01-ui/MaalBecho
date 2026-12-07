@@ -154,7 +154,7 @@ test('every editor template passes the sanitiser with nothing removed or changed
 
 test('every ```html example in the AI guide survives the sanitiser untouched', async () => {
   const fs = await import('node:fs');
-  const md = fs.readFileSync(new URL('../docs/BLOG-AI-GUIDE.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n'); // Windows checkouts use CRLF
+  const md = fs.readFileSync(new URL('../docs/BLOG-AI-GUIDE.md', import.meta.url), 'utf8').replaceAll('\r', ''); // Windows checkouts may use CRLF
   const blocks = [...md.matchAll(/```html\n([\s\S]*?)```/g)].map(m => m[1]);
   assert.ok(blocks.length >= 4, 'guide should contain the example blocks');
   for (const b of blocks) {
@@ -163,7 +163,7 @@ test('every ```html example in the AI guide survives the sanitiser untouched', a
     assert.equal(r.html.replace(/>\s+</g, '><'), b.replace(/>\s+</g, '><').trim());
   }
   // the guide's own brand colours match the site stylesheet
-  const css = fs.readFileSync(new URL('../../assets/css/site.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../../assets/css/site.css', import.meta.url), 'utf8').replaceAll('\r', ''); // Windows checkouts may use CRLF
   for (const c of ['#12283d', '#ed8136', '#faf7f2', '#607080', '#dce3e8']) assert.ok(css.includes(c) && md.includes(c), c);
 });
 
@@ -260,7 +260,7 @@ test('published page: styled headings get ids and join the table of contents; im
 
 test('the AI guide: its complete HTML-code-mode example survives the code-mode sanitiser untouched', async () => {
   const fs = await import('node:fs');
-  const md = fs.readFileSync(new URL('../docs/BLOG-AI-GUIDE.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n'); // Windows checkouts use CRLF
+  const md = fs.readFileSync(new URL('../docs/BLOG-AI-GUIDE.md', import.meta.url), 'utf8').replaceAll('\r', ''); // Windows checkouts may use CRLF
   const examples = [...md.matchAll(/```html-full\n([\s\S]*?)```/g)].map(m => m[1].trim());
   assert.equal(examples.length, 1);
   const r = sanitizeRich(examples[0]);
