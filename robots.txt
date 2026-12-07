@@ -2,5 +2,8 @@ User-agent: *
 Allow: /
 Disallow: /assets/case-studies/*.pdf$
 Disallow: /admin/
+Disallow: /tools/catalog/app/
+Disallow: /tools/catalog/admin/
 
 Sitemap: https://maalbecho.com/sitemap.xml
+Sitemap: https://maalbecho.com/sitemap-manufacturers.xml

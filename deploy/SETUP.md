@@ -98,3 +98,84 @@ This keeps the last 7 days (Mon…Sun are overwritten weekly). Images are plain 
 - New post: **admin → New post**, write, **Publish**. It appears on `/blog/` and in the sitemap immediately.
 - Code changes: push to `main`; the Action pulls, installs, and restarts the service. Blog data is untouched.
 - Something wrong: `journalctl -u maalbecho-blog -n 50`. If the service is down, `/blog/` and `/admin/` show a 502 but the rest of the site keeps working.
+
+---
+
+# Digital Catalog (`/tools/` and `/manufacturers/`)
+
+A second Node service (`catalog/`, port 3200) with its own database `data/catalog.sqlite`. It never touches the blog database. Do steps 1–9 above first.
+
+**Order matters:** the nginx deny rule (step C) must be live on the server **before** the catalog code is merged to `main`. Without it, `https://maalbecho.com/catalog/…` would serve the source code.
+
+## A. Fonts for share cards in Indian languages
+```bash
+sudo apt-get install -y fonts-noto-core fonts-noto-extra
+```
+The share card (`/manufacturers/<slug>/og.png`) is drawn on the server; without these fonts Hindi, Gujarati, Tamil etc. show as boxes.
+
+## B. Settings file
+```bash
+SECRET=$(openssl rand -hex 32)
+sudo tee /etc/maalbecho-catalog.env >/dev/null <<EOF
+NODE_ENV=production
+CATALOG_PORT=3200
+CATALOG_HOST=127.0.0.1
+CATALOG_DATA_DIR=/var/www/maalbecho/data
+SITE_URL=https://maalbecho.com
+COOKIE_SECURE=1
+CATALOG_SESSION_SECRET=$SECRET
+# Email (any SMTP provider: Brevo, Amazon SES, Postmark, Zoho). Without SMTP_URL emails are only written to the log.
+SMTP_URL=smtps://USER:PASSWORD@smtp.example.com:465
+MAIL_FROM=Maalbecho <no-reply@maalbecho.com>
+CATALOG_SUPPORT_EMAIL=support@maalbecho.com
+# Optional: Maalbecho gets a copy of every lead
+# CATALOG_LEADS_COPY_TO=leads@maalbecho.com
+# Optional: Google Tag Manager on company pages (also mention it in privacy.html)
+# CATALOG_GTM=GTM-XXXXXXX
+EOF
+sudo chmod 640 /etc/maalbecho-catalog.env
+sudo chown root:deploy /etc/maalbecho-catalog.env
+```
+Use a **different** secret from the blog. Add the provider's SPF and DKIM records for `maalbecho.com` so emails do not land in spam.
+
+## C. nginx
+1. In the deny rule from `deploy/nginx-blog.conf`, make sure `catalog` is in the list: `location ~ ^/(data|server|catalog|node_modules|…`.
+2. Paste the `location` blocks from `deploy/nginx-catalog.conf` into the same server block.
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+curl -I https://maalbecho.com/catalog/config.mjs     # must say 404
+```
+
+## D. systemd service and restart permission
+```bash
+sudo cp /var/www/maalbecho/deploy/maalbecho-catalog.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now maalbecho-catalog
+curl -I http://127.0.0.1:3200/tools/      # should say 200
+echo 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart maalbecho-catalog' | sudo tee /etc/sudoers.d/maalbecho-catalog
+sudo chmod 440 /etc/sudoers.d/maalbecho-catalog
+sudo visudo -c
+```
+Logs: `journalctl -u maalbecho-catalog -f`
+
+## E. Staff logins (admin panel at `/tools/catalog/admin/`)
+```bash
+cd /var/www/maalbecho
+sudo -u deploy node catalog/cli.mjs create-staff you@maalbecho.com "Your Name"
+```
+It prints a temporary password. Other commands: `reset-password <email>`, `list-staff`, `verify-email <email>` (support cases), `send-mail` (send waiting emails now). Always run as `deploy`, never root.
+
+## F. Nightly backup
+```bash
+( crontab -l -u deploy 2>/dev/null; echo '35 2 * * * sqlite3 /var/www/maalbecho/data/catalog.sqlite ".backup /var/www/maalbecho/data/backups/catalog-$(date +\%a).sqlite"' ) | sudo crontab -u deploy -
+```
+Company photos are in `data/uploads/c/`; they are copied with the rest of `data/`.
+
+## G. Checks after the first deploy
+1. `https://maalbecho.com/tools/` and `/tools/catalog/` open; the header shows **Tools**.
+2. Sign up with a real email; the confirmation email arrives (check `journalctl -u maalbecho-catalog` if not).
+3. Finish setup, Deploy, open `/manufacturers/<your-slug>/`, send an enquiry; the lead email arrives and the lead is in **Leads**.
+4. As staff, **Stop** the test page: it shows "not available" (410).
+5. Search Console: submit `https://maalbecho.com/sitemap-manufacturers.xml`.
+
+Day to day: staff check the **flagged** companies and **Reports** in the admin panel once a day. Something wrong: `journalctl -u maalbecho-catalog -n 50`. If the service is down, only `/tools/` and `/manufacturers/` show 502; the rest of the site keeps working.

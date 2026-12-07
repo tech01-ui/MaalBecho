@@ -8,6 +8,9 @@
     "start": "NODE_ENV=production node server/index.mjs",
     "start:dev": "node server/index.mjs",
     "user": "node server/cli.mjs",
+    "start:catalog": "NODE_ENV=production node catalog/index.mjs",
+    "start:catalog:dev": "node catalog/index.mjs",
+    "catalog": "node catalog/cli.mjs",
     "test": "node --test"
   },
   "engines": {
@@ -19,6 +22,8 @@
     "gray-matter": "4.0.3",
     "marked": "15.0.12",
     "multer": "1.4.5-lts.2",
+    "nodemailer": "^6.10.1",
+    "qrcode": "^1.5.4",
     "quill": "2.0.3",
     "sanitize-html": "2.17.0",
     "sharp": "0.34.2"

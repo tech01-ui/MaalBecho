@@ -32,10 +32,14 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Install packages
+        run: npm ci
+
+      - name: Run tests (a failing test stops the deploy)
+        run: npm test
+
       - name: Build case-study pages
-        run: |
-          npm ci
-          npm run build
+        run: npm run build
 
       - name: Commit generated pages
         run: |
@@ -62,4 +66,5 @@ jobs:
             git reset --hard origin/main
             npm ci --omit=dev || echo "npm install failed or Node is not installed yet (see deploy/SETUP.md)"
             sudo -n systemctl restart maalbecho-blog || echo "Blog service is not set up yet (see deploy/SETUP.md)"
+            sudo -n systemctl restart maalbecho-catalog || echo "Catalog service is not set up yet (see deploy/SETUP.md, Digital Catalog)"
             echo "Deployed commit: $(git log -1 --oneline)"
