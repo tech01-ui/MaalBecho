@@ -89,6 +89,7 @@ export function editor({ post, errors, user, csrf, isNew, msg }) {
   <label>Title<input id="title" name="title" value="${esc(p.title)}" maxlength="120" required placeholder="e.g. How to find new distributors in India"></label>
   <label>URL ending<input id="slug" name="slug" value="${esc(p.slug)}" maxlength="80" placeholder="auto from title"><small id="slugHint">maalbecho.com/blog/<b>${esc(p.slug || 'your-title')}</b>/</small></label>
   <label>Short summary <small id="exCount" class="count"></small><textarea id="excerpt" name="excerpt" rows="3" maxlength="200" placeholder="1–2 sentences shown on the blog list and in Google results (about 150 characters).">${esc(p.excerpt)}</textarea></label>
+  <label class="chk"><input type="hidden" name="show_lead" value="0"><input type="checkbox" name="show_lead" value="1"${p.show_lead === 0 ? '' : ' checked'}> Show this summary under the title on the post page <small class="muted">Untick to hide it there. It is still used on the blog list and in Google.</small></label>
   <div class="field"><span class="lbl">Article <a class="hint" href="/admin/guide" target="_blank" rel="noopener">Writing guide for AI ↗</a></span><div class="modebar" role="group" aria-label="Editing mode"><button type="button" id="modeSections" aria-pressed="${mode === 'sections'}">Page builder</button><button type="button" id="modeVisual" aria-pressed="${mode === 'visual'}">Visual editor</button><button type="button" id="modeHtml" aria-pressed="${mode === 'html'}">HTML code</button><small class="muted"><b>Page builder</b>: add sections like banners and FAQs with buttons. No code needed.</small></div>
    <div id="builderWrap" class="bld"${mode === 'sections' ? '' : ' hidden'}><div class="bld-pal" id="bldPal" aria-label="Sections you can add"></div><div class="bld-main"><div id="bldList" class="bld-list" aria-live="polite"></div><p id="bldNote" class="hb-notes warn" role="status"></p></div></div>
    <div id="visualWrap"${mode === 'visual' ? '' : ' hidden'}><div id="editor" aria-label="Article body"></div></div>
@@ -100,11 +101,12 @@ export function editor({ post, errors, user, csrf, isNew, msg }) {
      <div class="hb-framewrap" id="fullFrameWrap"><iframe id="fullFrame" name="fullFrame" sandbox="" title="Preview of the article"></iframe><p class="hb-empty" id="fullEmpty">Click <b>Preview</b> to see how the article will look on the blog.</p></div>
      <div id="fullNotes" class="hb-notes" role="status" aria-live="polite"></div></div>
    </div>
-   <textarea id="initialBody" hidden>${esc(p.body_mode === 'html' ? unwrapFull(p.body_html) : p.body_html)}</textarea><input type="hidden" id="bodyHtml" name="body_html"><input type="hidden" id="bodyJson" name="body_json"><input type="hidden" id="bodyMode" name="body_mode" value="${mode}">${jsonScript('sectionSchema', SECTION_TYPES)}${jsonScript('sectionsInit', sec ? (() => { try { return JSON.parse(p.body_json); } catch { return []; } })() : [])}</div>
+   <textarea id="initialBody" hidden>${esc(mode === 'sections' ? '' : p.body_mode === 'html' ? unwrapFull(p.body_html) : p.body_html)}</textarea><input type="hidden" id="bodyHtml" name="body_html"><input type="hidden" id="bodyJson" name="body_json"><input type="hidden" id="bodyMode" name="body_mode" value="${mode}">${jsonScript('sectionSchema', SECTION_TYPES)}${jsonScript('sectionsInit', sec ? (() => { try { return JSON.parse(p.body_json); } catch { return []; } })() : [])}</div>
  </div>
  <aside class="side">
   <div class="card"><h2>Publishing</h2>
    <label>Publish date<input type="date" name="published_at" value="${esc((p.published_at || '').slice(0, 10))}" required></label>
+   <label>Standard banner at the end<select name="cta_mode"><option value="auto"${p.cta_mode === 'show' || p.cta_mode === 'hide' ? '' : ' selected'}>Automatic: hide it if this post has its own banner</option><option value="show"${p.cta_mode === 'show' ? ' selected' : ''}>Always show</option><option value="hide"${p.cta_mode === 'hide' ? ' selected' : ''}>Hide</option></select><small class="muted">The "Book a Free Consultation" box under every post.</small></label>
    <p class="muted">Status: <span class="badge ${p.status}">${p.status === 'published' ? 'Published' : 'Draft'}</span><br>A future date schedules the post.</p></div>
   <div class="card"><h2>Cover image</h2>
    <input type="hidden" id="coverPath" name="cover_path" value="${esc(p.cover_path)}">
@@ -112,6 +114,11 @@ export function editor({ post, errors, user, csrf, isNew, msg }) {
    <input type="file" id="coverFile" accept="image/jpeg,image/png,image/webp,image/gif">
    <small class="muted">Landscape works best (16:9, e.g. 1600×900). JPG, PNG, WebP or GIF, up to 10 MB.</small>
    <label>Image description<input name="cover_alt" value="${esc(p.cover_alt)}" maxlength="140" placeholder="Describe the image in a few words"></label></div>
+  <div class="card"><h2>Hero picture</h2>
+   <input type="hidden" id="heroPath" name="hero_path" value="${esc(p.hero_path || '')}">
+   <div id="heroBox" class="cover"${p.hero_path ? '' : ' hidden'}><img id="heroImg" alt="" src="${esc(p.hero_path || '')}"><button type="button" id="heroRemove" class="linklike danger">Remove</button></div>
+   <input type="file" id="heroFile" accept="image/jpeg,image/png,image/webp,image/gif">
+   <small class="muted">Optional. A wide picture shown <b>behind the title</b> at the top of the post, with a dark layer so the white title stays easy to read. Leave empty for the plain light header.</small></div>
   <div class="card"><h2>Topics</h2><label class="sr">Topics<input name="tags" value="${esc((p.tags || []).join(', '))}" placeholder="Distribution, Growth"></label><small class="muted">1–3 topics, separated by commas.</small></div>
   <details class="card"><summary><h2>SEO (optional)</h2></summary>
    <label>SEO title <small id="stCount" class="count"></small><input id="seoTitle" name="seo_title" value="${esc(p.seo_title)}" maxlength="70" placeholder="Leave blank to use the title"></label>

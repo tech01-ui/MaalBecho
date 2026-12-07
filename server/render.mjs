@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import sharp from 'sharp';
 import * as T from '../build/templates.mjs';
 import { finalizeBody, slugify, plainText } from '../build/lib/content.mjs';
+import { ctaHidden } from '../build/lib/sections.mjs';
 import { posts as postsDb, todayIST } from './db.mjs';
 import { ROOT, UPLOAD_DIR, SITE_URL } from './config.mjs';
 
@@ -67,7 +68,7 @@ async function shape(row) {
   return {
     title: row.title, slug: row.slug, date, updated: updated > date ? updated : null, lastmod: updated, author: row.author_name,
     excerpt: row.excerpt || plainText(row.body_html).slice(0, 155) + '…', tags: row.tags, cover: row.cover_path, coverAlt: row.cover_alt || row.title,
-    seoTitle: row.seo_title, seoDescription: row.seo_description, url: `/blog/${row.slug}/`, body,
+    seoTitle: row.seo_title, seoDescription: row.seo_description, url: `/blog/${row.slug}/`, body, hideCta: ctaHidden(row), hero: row.hero_path || '', showLead: row.show_lead !== 0,
     cardImg: await imgTag(row.cover_path, row.cover_alt || row.title, { sizes: '(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 360px' }),
   };
 }
@@ -98,17 +99,19 @@ async function postHtml(row, list, robots) {
     .map(o => ({ o, score: o.tags.filter(t => mine.includes(slugify(t))).length }))
     .sort((a, b) => b.score - a.score || b.o.date.localeCompare(a.o.date)).slice(0, 3).map(x => x.o);
   const cover = await imgTag(ps.cover, ps.coverAlt, { sizes: '(max-width: 1000px) 100vw, 840px', eager: true });
-  return T.post({ ps, related: related, cover: cover && `${cover}`, og: ogFor(ps.cover), tagPages, robots })
+  const heroImg = ps.hero ? await imgTag(ps.hero, '', { sizes: '100vw', eager: true }) : '';
+  return T.post({ ps, related: related, cover: cover && `${cover}`, heroImg, og: ogFor(ps.cover), tagPages, robots })
     .replace(/<div class="article-cover">\s*<\/div>/, '');
 }
 export const renderPost = slug => cached(`post:${slug}`, async () => {
   const row = postsDb.publishedBySlug(slug); if (!row) return null;
   return postHtml(row, await allPosts());
 });
-export async function renderPreview(row) {
+export async function renderPreview(row, { bar = true } = {}) {
   const html = await postHtml(row, await allPosts(), 'noindex,nofollow');
-  const bar = `<div style="position:sticky;top:0;z-index:50;background:#ed8136;color:#12283d;text-align:center;font:700 14px Arial,sans-serif;padding:10px">PREVIEW: ${row.status === 'published' ? 'live post' : 'draft, not published'}. Only you can see this page.</div>`;
-  return html.replace('<body', '<body data-preview="1"').replace(/(<body[^>]*>)/, `$1${bar}`);
+  const barHtml = `<div style="background:#ed8136;color:#12283d;text-align:center;font:700 14px Arial,sans-serif;padding:10px">PREVIEW: ${row.status === 'published' ? 'live post' : 'draft, not published'}. Only you can see this page.</div>`;
+  // The bar is not sticky: the site header is sticky at the top and must never be covered by it.
+  return html.replace('<body', '<body data-preview="1"').replace(/(<body[^>]*>)/, bar ? `$1${barHtml}` : '$1');
 }
 
 export const renderTag = slug => cached(`tag:${slug}`, async () => {

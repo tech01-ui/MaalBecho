@@ -5,14 +5,14 @@ import crypto from 'node:crypto';
 import express from 'express';
 import multer from 'multer';
 import { ROOT, PORT, HOST, UPLOAD_DIR, DATA_DIR } from './config.mjs';
-import { posts, users, redirects, sessions, backupTo, todayIST } from './db.mjs';
+import { db, posts, users, redirects, sessions, backupTo, todayIST } from './db.mjs';
 import * as A from './auth.mjs';
 import * as R from './render.mjs';
 import * as V from './views.mjs';
 import { saveUpload, MAX_BYTES } from './images.mjs';
 import { slugify, plainText } from '../build/lib/content.mjs';
 import { sanitizeBody, sanitizeBlock, sanitizeRich, wrapBlock, wrapFull, BlockError } from '../build/lib/htmlblock.mjs';
-import { normalizeSections, compileSections, emptyNotes } from '../build/lib/sections.mjs';
+import { normalizeSections, compileSections, compileStored, emptyNotes } from '../build/lib/sections.mjs';
 import { marked } from 'marked';
 import { esc } from '../build/templates.mjs';
 import { seedIfEmpty } from './seed.mjs';
@@ -118,12 +118,15 @@ function parsePost(b, id = 0) {
   const tags = [...new Set(s(b.tags, 300).split(',').map(t => t.trim().slice(0, 30)).filter(Boolean))].slice(0, 5);
   const date = /^\d{4}-\d{2}-\d{2}$/.test(b.published_at || '') && !isNaN(new Date(b.published_at)) ? b.published_at : todayIST();
   const cover = COVER_RE.test(b.cover_path || '') ? b.cover_path : '';
+  const hero_path = COVER_RE.test(b.hero_path || '') ? b.hero_path : '';
+  const show_lead = [].concat(b.show_lead ?? '1').includes('1') ? 1 : 0; // checkbox sends 0 (hidden field) and 1 (when ticked)
   // Quill turns every space into &nbsp; which stops lines wrapping, so they become normal spaces.
   // HTML blocks (<!--hb-->…<!--/hb-->) are sanitised one by one; if a limit is hit the post is not saved and the writer sees why.
   // HTML code mode: the whole article is HTML with inline CSS. It is sanitised in one go and stored wrapped in .html-full.
   // Page builder ('sections'): the section list is saved as JSON and compiled to HTML here, so the stored article always matches the form values.
   const builder = b.body_mode === 'sections';
   const body_mode = b.body_mode === 'html' || builder ? 'html' : 'visual';
+  const cta_mode = ['auto', 'show', 'hide'].includes(b.cta_mode) ? b.cta_mode : 'auto';
   let body_json = '', sectionErrors = [];
   let rawBody = String(b.body_html ?? '');
   if (builder) {
@@ -141,7 +144,7 @@ function parsePost(b, id = 0) {
     body_html = clean(true); // keep what was written so the editor can show it again
   }
   const post = {
-    title, slug: slugify(s(b.slug, 80)) || slugify(title), excerpt: s(b.excerpt, 200), body_html, body_mode, body_json,
+    title, slug: slugify(s(b.slug, 80)) || slugify(title), excerpt: s(b.excerpt, 200), body_html, body_mode, body_json, cta_mode, hero_path, show_lead,
     cover_path: cover, cover_alt: s(b.cover_alt, 140), tags, published_at: date,
     status: b.action === 'publish' ? 'published' : 'draft', seo_title: s(b.seo_title, 70), seo_description: s(b.seo_description, 200),
   };
@@ -159,7 +162,7 @@ function parsePost(b, id = 0) {
   }
   return { post, errors };
 }
-const blank = () => ({ title: '', slug: '', excerpt: '', body_html: '', body_mode: 'visual', body_json: '', cover_path: '', cover_alt: '', tags: [], published_at: todayIST(), status: 'draft', seo_title: '', seo_description: '' });
+const blank = () => ({ title: '', slug: '', excerpt: '', body_html: '', body_mode: 'visual', body_json: '', cta_mode: 'auto', hero_path: '', show_lead: 1, cover_path: '', cover_alt: '', tags: [], published_at: todayIST(), status: 'draft', seo_title: '', seo_description: '' });
 
 admin.get('/posts/new', (req, res) => res.send(V.editor({ post: blank(), errors: [], user: req.user, csrf: req.csrf, isNew: true })));
 admin.post('/posts', (req, res) => {
@@ -269,8 +272,8 @@ admin.post('/live-preview', wrap(async (req, res) => {
     const row = { ...post, id: 0, author_name: req.user.name, updated_at: d, published_at: post.published_at || d, status: 'draft' };
     if (!row.title) row.title = 'Untitled post';
     if (!row.slug || row.slug.length < 3) row.slug = 'preview';
-    let html = await R.renderPreview(row);
-    html = html.replace(/PREVIEW: [^<]*/, 'LIVE PREVIEW of your unsaved changes. Nothing is published.').replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<a(\s[^>]*?)href="(\/[^"]*|#[^"]*)"/g, '<a$1href="#" data-x="$2"');
+    let html = await R.renderPreview(row, { bar: false }); // the dialog's own toolbar already says this is unsaved
+    html = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<a(\s[^>]*?)href="(\/[^"]*|#[^"]*)"/g, '<a$1href="#" data-x="$2"');
     res.type('html').send(html);
   } catch (e) { console.error(e); res.type('html').send(frameMsg('Could not build the preview. Check the article and try again.')); }
 }));
@@ -347,5 +350,14 @@ app.use((req, res) => res.status(404).type('text').send('Not found'));
 app.use((err, req, res, _next) => { console.error(err); res.status(500).type('text').send('Something went wrong.'); });
 
 seedIfEmpty();
+
+// Page-builder posts keep their sections as JSON; re-create the stored HTML from it so design fixes reach existing posts too (idempotent).
+try {
+  const stale = db.prepare("SELECT id, body_json, body_html FROM posts WHERE body_json <> ''").all()
+    .map(r => ({ id: r.id, html: compileStored(r.body_json), old: r.body_html })).filter(r => r.html && r.html !== r.old);
+  const upd = db.prepare('UPDATE posts SET body_html = ? WHERE id = ?');
+  for (const r of stale) upd.run(r.html, r.id);
+  if (stale.length) { R.clearCache(); console.log(`Rebuilt ${stale.length} page-builder post(s) with the latest section design.`); }
+} catch (e) { console.error('Could not rebuild page-builder posts:', e.message); }
 setInterval(() => sessions.purge(), 3600 * 1000).unref();
 app.listen(PORT, HOST, () => console.log(`Blog server on http://${HOST}:${PORT}  (data: ${DATA_DIR})`));

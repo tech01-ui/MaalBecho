@@ -6,7 +6,7 @@
 // through sanitizeRich, so a section can never run script or break the layout.
 
 import { sanitize } from './content.mjs';
-import { sanitizeRich } from './htmlblock.mjs';
+import { sanitizeRich, wrapFull } from './htmlblock.mjs';
 
 export const MAX_SECTIONS = 60;
 const C = { navy: '#12283d', orange: '#ed8136', cream: '#faf7f2', muted: '#607080', line: '#dce3e8', white: '#ffffff' };
@@ -160,7 +160,7 @@ const RENDER = {
   stats: d => `<div style="display:flex;flex-wrap:wrap;gap:16px;margin:24px 0">${d.items.filter(i => i.number || i.label).map(i =>
     `<div style="flex:1 1 180px;background-color:${C.navy};color:${C.white};padding:20px;border-radius:12px;text-align:center"><div style="font-size:34px;font-weight:700;color:${C.orange}">${esc(i.number)}</div><div style="font-size:15px">${esc(i.label)}</div></div>`).join('')}</div>`,
   steps: d => h2(d.title) + `<div style="margin:24px 0">${d.items.filter(i => i.title || i.text).map((i, n) =>
-    `<div style="display:flex;gap:14px;margin:0 0 16px 0"><div style="flex:0 0 36px;width:36px;line-height:36px;border-radius:50%;background-color:${C.orange};color:${C.navy};font-weight:700;text-align:center">${n + 1}</div><div style="flex:1 1 200px"><div style="font-weight:700;color:${C.navy};font-size:18px">${esc(i.title)}</div>${i.text ? `<div style="margin:4px 0 0 0">${lines(i.text)}</div>` : ''}</div></div>`).join('')}</div>`,
+    `<div style="display:flex;align-items:flex-start;gap:14px;margin:0 0 16px 0"><div style="flex:0 0 36px;width:36px;line-height:36px;border-radius:50%;background-color:${C.orange};color:${C.navy};font-weight:700;text-align:center">${n + 1}</div><div style="flex:1 1 200px"><div style="font-weight:700;color:${C.navy};font-size:18px">${esc(i.title)}</div>${i.text ? `<div style="margin:4px 0 0 0">${lines(i.text)}</div>` : ''}</div></div>`).join('')}</div>`,
   table: d => {
     if (!d.rows.length || !d.rows[0].length) return '';
     const cell = (tag, c, n) => `<${tag}${tag === 'th' ? ' scope="col"' : ''} style="${tag === 'th' ? `background-color:${C.navy};color:${C.white};` : n % 2 ? `background-color:${C.cream};` : ''}padding:10px 12px;text-align:left;border:1px solid ${C.line}">${esc(c)}</${tag}>`;
@@ -193,4 +193,18 @@ export function emptyNotes(sections) {
     else if (s.type === 'image' && !s.data.alt) notes.push(`Section ${n} (${t}): add a short picture description (helps SEO and screen readers).`);
   });
   return notes;
+}
+
+/** Stored sections JSON -> the HTML that is saved in body_html (same steps as saving a post). */
+export function compileStored(json) {
+  const { sections } = normalizeSections(json);
+  return sections.length ? wrapFull(sanitizeRich(compileSections(sections)).html) : '';
+}
+
+/** Does this post show its own CTA banner? Then the standard one at the end of the page is redundant (cta_mode 'auto'). */
+export function ctaHidden(row) {
+  const mode = row?.cta_mode;
+  if (mode === 'hide') return true;
+  if (mode === 'show') return false;
+  try { const j = JSON.parse(row?.body_json || '[]'); return Array.isArray(j) && j.some(s => s && s.type === 'cta'); } catch { return false; }
 }
