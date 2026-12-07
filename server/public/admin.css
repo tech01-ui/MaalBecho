@@ -131,3 +131,6 @@ dialog.live::backdrop{background:rgba(18,40,61,.6)}
 .live-wrap{flex:1;display:flex;justify-content:center;background:#e8edf1;min-height:0}.live-wrap iframe{border:0;background:#fff;width:100%;height:100%}
 .live-wrap.mobile iframe{width:390px;max-width:100%;box-shadow:0 0 0 1px var(--line)}
 @media(max-width:900px){.bld{grid-template-columns:1fr}.bld-pal{position:static;max-height:none;display:flex;flex-wrap:wrap;gap:6px}.bld-pal h3,.bld-pal p{flex:0 0 100%}.bld-pbtn{width:auto;flex:1 1 150px;margin:0}}
+.chk{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;font-weight:400}
+.chk input[type=checkbox]{display:inline-block;width:auto;margin:0;flex:none}
+.chk small{flex:1 0 100%;margin-left:26px}

@@ -119,6 +119,7 @@ function parsePost(b, id = 0) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(b.published_at || '') && !isNaN(new Date(b.published_at)) ? b.published_at : todayIST();
   const cover = COVER_RE.test(b.cover_path || '') ? b.cover_path : '';
   const hero_path = COVER_RE.test(b.hero_path || '') ? b.hero_path : '';
+  const show_lead = [].concat(b.show_lead ?? '1').includes('1') ? 1 : 0; // checkbox sends 0 (hidden field) and 1 (when ticked)
   // Quill turns every space into &nbsp; which stops lines wrapping, so they become normal spaces.
   // HTML blocks (<!--hb-->…<!--/hb-->) are sanitised one by one; if a limit is hit the post is not saved and the writer sees why.
   // HTML code mode: the whole article is HTML with inline CSS. It is sanitised in one go and stored wrapped in .html-full.
@@ -143,7 +144,7 @@ function parsePost(b, id = 0) {
     body_html = clean(true); // keep what was written so the editor can show it again
   }
   const post = {
-    title, slug: slugify(s(b.slug, 80)) || slugify(title), excerpt: s(b.excerpt, 200), body_html, body_mode, body_json, cta_mode, hero_path,
+    title, slug: slugify(s(b.slug, 80)) || slugify(title), excerpt: s(b.excerpt, 200), body_html, body_mode, body_json, cta_mode, hero_path, show_lead,
     cover_path: cover, cover_alt: s(b.cover_alt, 140), tags, published_at: date,
     status: b.action === 'publish' ? 'published' : 'draft', seo_title: s(b.seo_title, 70), seo_description: s(b.seo_description, 200),
   };
@@ -161,7 +162,7 @@ function parsePost(b, id = 0) {
   }
   return { post, errors };
 }
-const blank = () => ({ title: '', slug: '', excerpt: '', body_html: '', body_mode: 'visual', body_json: '', cta_mode: 'auto', hero_path: '', cover_path: '', cover_alt: '', tags: [], published_at: todayIST(), status: 'draft', seo_title: '', seo_description: '' });
+const blank = () => ({ title: '', slug: '', excerpt: '', body_html: '', body_mode: 'visual', body_json: '', cta_mode: 'auto', hero_path: '', show_lead: 1, cover_path: '', cover_alt: '', tags: [], published_at: todayIST(), status: 'draft', seo_title: '', seo_description: '' });
 
 admin.get('/posts/new', (req, res) => res.send(V.editor({ post: blank(), errors: [], user: req.user, csrf: req.csrf, isNew: true })));
 admin.post('/posts', (req, res) => {

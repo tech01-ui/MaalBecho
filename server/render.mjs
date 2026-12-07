@@ -68,7 +68,7 @@ async function shape(row) {
   return {
     title: row.title, slug: row.slug, date, updated: updated > date ? updated : null, lastmod: updated, author: row.author_name,
     excerpt: row.excerpt || plainText(row.body_html).slice(0, 155) + '…', tags: row.tags, cover: row.cover_path, coverAlt: row.cover_alt || row.title,
-    seoTitle: row.seo_title, seoDescription: row.seo_description, url: `/blog/${row.slug}/`, body, hideCta: ctaHidden(row), hero: row.hero_path || '',
+    seoTitle: row.seo_title, seoDescription: row.seo_description, url: `/blog/${row.slug}/`, body, hideCta: ctaHidden(row), hero: row.hero_path || '', showLead: row.show_lead !== 0,
     cardImg: await imgTag(row.cover_path, row.cover_alt || row.title, { sizes: '(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 360px' }),
   };
 }
