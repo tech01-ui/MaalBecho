@@ -39,7 +39,8 @@ export const GUIDE = [
 </ol>
 <div class="doc-tip">If something is wrong, a red message shows <b>right under that box</b>. Fix it and press <b>Create my page</b> again. If you already have an account, the message gives you a <b>Log in</b> link.</div>
 <div class="doc-note"><b>Why confirm the email?</b> You can edit your page without it, but you can only <b>Put online</b> after you confirm. If the email does not come, look in your Spam and Promotions folders. Press <b>Send the link again</b> on the <a href="/tools/app">My page</a> screen or in the editor's <b>% ready</b> list. Typed the wrong email? Change it on your <a href="/tools/profile">Profile</a>.</div>
-<div class="doc-note"><b>Your page address is made from your company name</b> (for example <i>sharma-steel-works</i>). If another company already has that name, we add a number. If your company name is in Hindi, Gujarati or another script, we make a short English address for you (for example <i>company-3f2a</i>). You cannot change the address later in this version, so check the spelling of your company name.</div>
+<div class="doc-note"><b>Your page address is made from your company name</b> (for example <i>sharma-steel-works</i>). If another company already has that name, we add a number. If your company name is in Hindi, Gujarati or another script, we make a short English address for you (for example <i>company-3f2a</i>). You can change the address any time on the <a href="/tools/share">Share</a> page (see <a href="#share">Share your page</a>).</div>
+<p>To log in later, type your <b>email or your mobile number</b> and your password. One mobile number can have only one account.</p>
 <p>Forgot your password? On the <a href="/tools/login">log in page</a>, press <b>Forgot your password?</b> and we will email you a link.</p>` },
 
   { id: 'setup', title: 'Step 2: Quick setup', intro: 'Four short screens. They build your first page.', html: `
@@ -244,6 +245,13 @@ export const GUIDE = [
   <li><b>Copy link:</b> paste it anywhere.</li>
   <li><b>WhatsApp, LinkedIn, Facebook, X, Email:</b> one tap opens that app with your message ready. Each button adds a small tag to the link. Later, your numbers show which one brought visitors.</li>
   <li><b>QR code:</b> download the <b>PNG</b> picture for visiting cards, boxes and banners. Give the <b>SVG</b> file to your printer for sharp printing. Buyers scan it with a phone camera.</li>
+</ul>
+<h3 id="address">Change your page address</h3>
+<p>At the bottom of the Share page, under <b>Your page address</b>, type a new address and press <b>Save address</b>. Use English letters, numbers and dashes, for example <i>sharma-steel-works</i>.</p>
+<ul>
+  <li>If your page is already online, <b>the old link keeps working</b>: it sends people to the new address. So links you already shared do not break.</li>
+  <li>The QR code changes with the address. <b>Print the new QR code</b>.</li>
+  <li>Some words are kept by Maalbecho (like <i>admin</i> or <i>tools</i>), and an address used by another company cannot be taken. We then suggest a free one.</li>
 </ul>
 <h3 id="brochure">Brochure (PDF)</h3>
 <p>If you chose <b>Yes</b> for <i>Offer a brochure</i> in the Contact section, your page has a <b>Download our brochure</b> section just above the footer.</p>

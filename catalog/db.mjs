@@ -127,6 +127,8 @@ export const MIGRATIONS = [
   `ALTER TABLE leads ADD COLUMN note VARCHAR(2000) NOT NULL DEFAULT '' AFTER status;`,
   // 8: more Search and share settings (main search words, share picture, show on Google...)
   `ALTER TABLE pages ADD COLUMN seo_json TEXT NULL AFTER seo_description;`,
+  // 9: log in with the mobile number too
+  `ALTER TABLE accounts ADD KEY ix_accounts_phone (phone);`,
 ];
 
 export async function connect({ createDatabase = true } = {}) {

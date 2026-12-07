@@ -102,6 +102,14 @@ export function leadsCsv(rows) {
 // ---------- page statistics ----------
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|headless|monitor|curl|wget|^node|python|axios|go-http|libwww|java\//i;
 export const isBot = ua => !ua || BOT.test(ua);
+// A visitor who opens the same page again the same day is counted once (kept in memory; a restart only means one extra count).
+const seen = { day: '', keys: new Set() };
+export function firstVisitToday(key, now = new Date()) {
+  const day = new Date(now.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10); // the day in India
+  if (seen.day !== day || seen.keys.size > 200000) { seen.day = day; seen.keys = new Set(); }
+  if (seen.keys.has(key)) return false;
+  seen.keys.add(key); return true;
+}
 export const recordEvent = (companyId, type, source) => EVENT_TYPES.includes(type)
   ? q('INSERT INTO page_events (company_id, type, source) VALUES (?, ?, ?)', [companyId, type, cleanSource(source)]).catch(() => {}) : Promise.resolve();
 

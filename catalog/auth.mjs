@@ -3,6 +3,7 @@ import { q, one, tx, audit } from './db.mjs';
 import { COOKIE_SECURE } from './config.mjs';
 import { sha, randomToken, parseCookies, csrfFor, safeEq, verifyPassword } from './security.mjs';
 import { freeSlug } from './slug.mjs';
+import { normalizeEmail, normalizePhone, isPhone } from './validate.mjs';
 
 const COOKIE = 'mb_tools';
 const SESSION_MS = 7 * 24 * 3600 * 1000;
@@ -10,6 +11,7 @@ const TOKEN_MS = { verify: 3 * 24 * 3600 * 1000, reset: 3600 * 1000 };
 
 // ---------- Accounts ----------
 export const accountByEmail = email => one('SELECT * FROM accounts WHERE email = ?', [email]);
+export const accountsByPhone = phone => q('SELECT * FROM accounts WHERE phone = ?', [phone]);
 export const accountById = id => one('SELECT * FROM accounts WHERE id = ?', [id]);
 
 /** One transaction: account + company + empty page. The company gets a free address made from its name. */
@@ -40,8 +42,12 @@ export async function setPassword(id, hash) {
 }
 
 /** Returns the account when email and password are right and the account is active, otherwise null. Same work for unknown emails (no timing leak). */
-export async function checkLogin(email, password) {
-  const a = await accountByEmail(email);
+/** login = an email address or a mobile number. A mobile number works only when exactly one account has it. */
+export async function checkLogin(login, password) {
+  const s = String(login || '').trim();
+  let a = null;
+  if (s.includes('@')) a = await accountByEmail(normalizeEmail(s));
+  else { const phone = normalizePhone(s); if (isPhone(phone)) { const rows = await accountsByPhone(phone); a = rows.length === 1 ? rows[0] : null; } }
   const ok = await verifyPassword(password, a?.password_hash);
   return ok && a?.status === 'active' ? a : null;
 }

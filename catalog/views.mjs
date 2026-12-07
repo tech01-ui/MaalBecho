@@ -46,8 +46,8 @@ const SIDE_BACK = authSide('Welcome back.', ['Edit your page any time', 'See new
 export function signup({ values = {}, errors, fields = {}, token }) {
   const v = k => esc(values[k] || '');
   // the message sits right under the field it is about; "email exists" gets links to log in or reset the password
-  const msg = k => (k === 'email' && fields.email === 'exists'
-    ? `<span class="field-err" id="err-email">An account with this email already exists. <a href="/tools/login">Log in</a> or <a href="/tools/forgot">get a new password</a>.</span>`
+  const msg = k => (fields[k] === 'exists'
+    ? `<span class="field-err" id="err-${k}">An account with this ${k === 'email' ? 'email' : 'mobile number'} already exists. <a href="/tools/login">Log in</a> or <a href="/tools/forgot">get a new password</a>.</span>`
     : fields[k] ? `<span class="field-err" id="err-${k}">${esc(fields[k])}</span>` : '');
   const inv = k => (fields[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : '');
   const other = (errors || []).filter(e => !Object.values(fields).includes(e)); // problems that are not about one field (page expired, too many tries)
@@ -68,7 +68,7 @@ ${other.length ? errList(other) : Object.keys(fields).length ? flash({ type: 'er
 export function login({ error, token, email = '', notice, next = '' }) {
   const body = `<div class="card form-card narrow"><h1>Log in</h1>${notice ? flash({ text: notice }) : ''}${error ? flash({ type: 'err', text: error }) : ''}
 <form method="post" action="/tools/login"><input type="hidden" name="_ft" value="${esc(token)}">${next ? `<input type="hidden" name="next" value="${esc(next)}">` : ''}
-<label>Email<input name="email" type="email" value="${esc(email)}" autocomplete="username" required autofocus></label>
+<label>Email or mobile number<input name="email" type="text" value="${esc(email)}" autocomplete="username" required autofocus placeholder="you@company.com or 98765 43210"></label>
 <label>Password<span class="pw"><input name="password" type="password" autocomplete="current-password" required><button type="button" class="pw-show" data-showpw aria-label="Show password">Show</button></span></label>
 <button class="btn" type="submit">Log in</button></form>
 <p class="micro center"><a href="/tools/forgot">Forgot your password?</a> · <a href="/tools/signup">Make a page</a></p></div>`;
@@ -268,9 +268,14 @@ ${rows.map((r, i) => leadDialog({ r, prev: rows[i - 1]?.id, next: rows[i + 1]?.i
 }
 
 // ---------------------------------------------------------------- share
-export function share({ user, csrf, company, url, channels, text, brochure }) {
-  if (company.status !== 'live') return layout({ title: 'Share my page', user, csrf, mode: 'app', active: 'share', body: `<div class="card center" style="max-width:520px"><h1>Put your page online first</h1><p>You can share your page after you press Put online in the editor.</p><p><a class="btn" href="/tools/editor">Open the editor</a></p></div>` });
-  const body = `<div class="bar"><h1>Share your page</h1></div>
+export function share({ user, csrf, company, url, channels, text, brochure, msg = '', addressError = '', slugValue }) {
+  const live = company.status === 'live';
+  const addressCard = `<div class="card" id="address"><h2>Your page address</h2>${addressError ? flash({ type: 'err', text: addressError }) : ''}
+<form method="post" action="/tools/share/address" class="addr-form">${csrfField(csrf)}<label for="slug">maalbecho.com/manufacturers/</label>
+<div class="addr-row"><input id="slug" name="slug" value="${esc(slugValue ?? company.slug)}" maxlength="70" required autocomplete="off" spellcheck="false"${addressError ? ' aria-invalid="true"' : ''}><button class="btn secondary" type="submit">Save address</button></div></form>
+<p class="micro">Use English letters, numbers and dashes, for example <b>sharma-steel-works</b>. ${live ? 'Your old link keeps working: it sends people to the new address. Your QR code changes, so print the new one.' : 'Choose it now, before you put your page online.'}</p></div>`;
+  if (!live) return layout({ title: 'Share my page', user, csrf, mode: 'app', active: 'share', body: `${flash(msg ? { text: msg } : null)}<div class="card center" style="max-width:520px"><h1>Put your page online first</h1><p>You can share your page after you press Put online in the editor.</p><p><a class="btn" href="/tools/editor">Open the editor</a></p></div>${addressCard}` });
+  const body = `${flash(msg ? { text: msg } : null)}<div class="bar"><h1>Share your page</h1></div>
 <div class="card"><h2>Your link</h2><p class="addr">${esc(url)}</p><p class="actions"><button type="button" class="btn" data-copy="${esc(url)}">Copy link</button><a class="btn secondary" href="${esc(url)}" target="_blank" rel="noopener">Open my page ↗</a></p>
 <p class="micro">Each button below adds a small tag to the link, so your page statistics show which one brought visitors.</p></div>
 <div class="card"><h2>Send it to buyers</h2><div class="sharegrid">${channels.map(c => `<a class="sharebtn" href="${esc(c.href)}" target="_blank" rel="noopener"><b>${esc(c.label)}</b><small>${esc(c.hint)}</small></a>`).join('')}</div>
@@ -279,7 +284,7 @@ export function share({ user, csrf, company, url, channels, text, brochure }) {
 <p class="actions"><a class="btn" href="/tools/qr.png" download="${esc(company.slug)}-qr.png">Download PNG</a><a class="btn secondary" href="/tools/qr.svg" download="${esc(company.slug)}-qr.svg">Download SVG (for printers)</a></p></div>
 <img src="/tools/qr.svg" alt="QR code of your page" width="180" height="180"></div>
 ${brochure ? `<div class="card"><h2>Brochure (PDF)</h2><p>Buyers can download a brochure made from your page. They give their name and phone first, and you get them as enquiries.</p><p><a class="btn secondary" href="/tools/brochure.pdf" target="_blank" rel="noopener">See my brochure ↗</a></p></div>` : ''}`;
-  return layout({ title: 'Share my page', body, user, csrf, mode: 'app', active: 'share' });
+  return layout({ title: 'Share my page', body: body + addressCard, user, csrf, mode: 'app', active: 'share' });
 }
 
 // ---------------------------------------------------------------- tools hub, terms

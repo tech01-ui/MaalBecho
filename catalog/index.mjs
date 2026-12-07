@@ -9,6 +9,7 @@ import { ROOT, PORT, HOST, UPLOAD_DIR, PRODUCTION, DATA_DIR, SITE_URL, LEADS_BCC
 import { connect, migrate, one, q, audit } from './db.mjs';
 import * as A from './auth.mjs';
 import * as S from './security.mjs';
+import { slugFromName, slugProblem, freeSlug } from './slug.mjs';
 import * as V from './views.mjs';
 import * as M from './mail.mjs';
 import { validateSignup, normalizeEmail, isEmail, normalizePhone, isPhone, CATEGORIES } from './validate.mjs';
@@ -83,6 +84,7 @@ t.post('/signup', wrap(async (req, res) => {
   const { values, errors, fields } = validateSignup(req.body);
   const exists = () => page(422, ['An account with this email already exists.'], values, { email: 'exists' });
   if (!errors.length && await A.accountByEmail(values.email)) return exists();
+  if (!errors.length && (await A.accountsByPhone(values.phone)).length) return page(422, ['An account with this mobile number already exists.'], values, { phone: 'exists' });
   if (errors.length) return page(422, errors, values, fields);
   let made; const hash = await S.hashPassword(req.body.password);
   for (let tries = 0; !made; tries++) {
@@ -105,13 +107,13 @@ t.post('/signup', wrap(async (req, res) => {
 const AFTER_LOGIN = { editor: '/tools/editor', setup: '/tools/setup' }; // where a login may send you back to (never a free address: no open redirect)
 t.get('/login', (req, res) => (req.user ? res.redirect(AFTER_LOGIN[req.query.next] || '/tools/app') : res.send(V.login({ token: S.formToken('login'), next: AFTER_LOGIN[req.query.next] ? req.query.next : '', notice: req.query.m === 'reset' ? 'Your password was changed. Please log in.' : req.query.next === 'editor' ? 'Please log in again. Your unsaved changes are waiting in the editor.' : '' }))));
 t.post('/login', wrap(async (req, res) => {
-  const email = normalizeEmail(req.body.email), key = ip(req);
+  const login = String(req.body.email || '').trim().slice(0, 190), key = ip(req); // the box takes an email or a mobile number
   const next = AFTER_LOGIN[req.body.next] ? req.body.next : '';
-  const fail = (status, error) => res.status(status).send(V.login({ error, token: S.formToken('login'), email, next }));
+  const fail = (status, error) => res.status(status).send(V.login({ error, token: S.formToken('login'), email: login, next }));
   if (!S.formTokenOk(req.body._ft, 'login')) return fail(400, 'The page expired. Please try again.');
   if (loginFails.blocked(key)) return fail(429, 'Too many tries. Please try again in 15 minutes.');
-  const a = await A.checkLogin(email, req.body.password);
-  if (!a) { loginFails.fail(key); return fail(401, 'Wrong email or password.'); }
+  const a = await A.checkLogin(login, req.body.password);
+  if (!a) { loginFails.fail(key); return fail(401, 'Wrong email, mobile number or password.'); }
   loginFails.clear(key);
   await A.startSession(res, a.id);
   res.redirect(AFTER_LOGIN[next] || '/tools/app');
@@ -196,6 +198,7 @@ t.post('/profile', A.requireAuth, mine, wrap(async (req, res) => {
   const name = cleanText(req.body.name, 80), phone = normalizePhone(req.body.phone), errors = [];
   if (name.length < 2) errors.push('Enter your name.');
   if (!isPhone(phone)) errors.push('Enter a valid mobile number, for example 98765 43210.');
+  if (!errors.length && (await A.accountsByPhone(phone)).some(a => a.id !== req.user.id)) errors.push('Another account already uses this mobile number.');
   if (errors.length) return showProfile(req, res, { errors, section: 'details', values: { name: req.body.name, phone: req.body.phone } }, 422);
   await A.updateProfile(req.user.id, { name, phone });
   audit(req.user.id, 'profile_updated');
@@ -364,9 +367,29 @@ function shareChannels(url, name) {
     { label: 'Email', hint: 'Open your email app', href: `mailto:?subject=${enc(name)}&body=${enc(`${text} ${tag('email')}`)}` }] };
 }
 const liveOnly = (req, res, next) => (req.company.status === 'live' ? next() : res.status(404).type('text').send('Your page is not online yet.'));
-t.get('/share', A.requireAuth, mine, wrap(async (req, res) => {
+const showShare = async (req, res, extra = {}, status = 200) => {
   const url = pageUrl(req.company), live = req.company.status === 'live' ? await P.getPublished(req.company) : null;
-  res.send(V.share({ user: req.user, csrf: req.csrf, company: req.company, url, ...shareChannels(url, req.company.name), brochure: !!live && brochureAvailable(live.doc) }));
+  res.status(status).send(V.share({ user: req.user, csrf: req.csrf, company: req.company, url, ...shareChannels(url, req.company.name), brochure: !!live && brochureAvailable(live.doc),
+    msg: req.query.m === 'address' ? 'Your page address is changed. The old link still works.' : '', ...extra }));
+};
+t.get('/share', A.requireAuth, mine, wrap((req, res) => showShare(req, res)));
+// Change the page address (maalbecho.com/manufacturers/<address>/). The old address keeps working once the page has been online.
+const slugLimit = S.limiter({ max: 5, windowMs: 24 * 3600 * 1000 });
+t.post('/share/address', A.requireAuth, mine, wrap(async (req, res) => {
+  const slug = slugFromName(String(req.body.slug || '')).slice(0, 70).replace(/-+$/, '');
+  const fail = err => showShare(req, res, { addressError: err, slugValue: req.body.slug }, 422);
+  if (slug === req.company.slug) return res.redirect('/tools/share');
+  const bad = slugProblem(slug); if (bad) return fail(bad);
+  if (await P.slugUsed(slug, req.company.id)) {
+    const free = await freeSlug(slug, s => P.slugUsed(s, req.company.id)).catch(() => '');
+    return fail(`"${slug}" is already used by another company.${free ? ` Try "${free}".` : ''}`);
+  }
+  if (!slugLimit.take(String(req.user.id))) return fail('You changed the address many times today. Please try again tomorrow.');
+  const r = await P.changeSlug(req.company, slug);
+  if (r.taken) return fail(`"${slug}" is already used by another company.`);
+  pageCache.clear(r.old); pageCache.clear(slug);
+  audit(req.user.id, 'slug_change', `${r.old} -> ${slug}`);
+  res.redirect('/tools/share?m=address');
 }));
 t.get('/qr.svg', A.requireAuth, mine, liveOnly, wrap(async (req, res) => {
   res.type('image/svg+xml').send(await QRCode.toString(`${pageUrl(req.company)}?utm_source=qr&utm_medium=print`, { type: 'svg', margin: 2, errorCorrectionLevel: 'M' }));
@@ -472,6 +495,7 @@ pub.post('/:slug/report', wrap(async (req, res) => {
 pub.post('/:slug/event', wrap(async (req, res) => {
   const slug = req.params.slug;
   if (!SLUG.test(slug) || L.isBot(req.headers['user-agent']) || !L.EVENT_TYPES.includes(req.body?.type) || !eventIp.take(ip(req) + slug)) return res.status(204).end();
+  if (req.body.type === 'view' && !L.firstVisitToday(`${S.ipHash(ip(req))}|${slug}`)) return res.status(204).end(); // the same visitor again today
   const co = await one("SELECT id FROM companies WHERE slug = ? AND status = 'live'", [slug]);
   if (co) await L.recordEvent(co.id, req.body.type, req.body.source);
   res.status(204).end();

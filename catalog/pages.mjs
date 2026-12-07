@@ -64,6 +64,25 @@ export async function revertDraft(company) {
   return live?.doc || null;
 }
 
+/** New page address. Once the page has been online, the old address keeps working (it sends visitors to the new one).
+ *  Returns { old } or { taken: true }. */
+export async function changeSlug(company, slug) {
+  try {
+    return await tx(async run => {
+      const used = (await run('SELECT 1 x FROM companies WHERE slug = ? AND id <> ?', [slug, company.id]))[0]
+        || (await run('SELECT 1 x FROM slug_redirects WHERE old_slug = ? AND company_id <> ?', [slug, company.id]))[0];
+      if (used) return { taken: true };
+      const [c] = await run('SELECT slug, published_at FROM companies WHERE id = ? FOR UPDATE', [company.id]);
+      await run('DELETE FROM slug_redirects WHERE old_slug = ? AND company_id = ?', [slug, company.id]); // going back to an old address
+      if (c.published_at) await run('INSERT IGNORE INTO slug_redirects (old_slug, company_id) VALUES (?, ?)', [c.slug, company.id]);
+      await run('UPDATE companies SET slug = ? WHERE id = ?', [slug, company.id]);
+      return { old: c.slug };
+    });
+  } catch (e) { if (e.code === 'ER_DUP_ENTRY') return { taken: true }; throw e; } // someone took it at the same moment
+}
+export const slugUsed = async (slug, companyId) => !!(await one('SELECT 1 x FROM companies WHERE slug = ? AND id <> ?', [slug, companyId]))
+  || !!(await one('SELECT 1 x FROM slug_redirects WHERE old_slug = ? AND company_id <> ?', [slug, companyId]));
+
 /** For the public page: only companies that are live. */
 export async function liveBySlug(slug) {
   const r = await one(`SELECT c.id, c.name, c.slug, p.published_json, p.deployed_at FROM companies c JOIN pages p ON p.company_id = c.id

@@ -21,7 +21,7 @@ const csrfOf = async who => (await (await get('/tools/app', who)).text()).match(
 const mails = () => fs.readFileSync(outbox, 'utf8');
 const lastLink = re => [...mails().matchAll(re)].at(-1)[1];
 
-const person = n => ({ name: `Person ${n}`, email: `person${n}@example.com`, phone: '+919876543210', company: `Test Company ${n}`, city: 'Pune', state: 'Maharashtra',
+const person = n => ({ name: `Person ${n}`, email: `person${n}@example.com`, phone: `+9198765${String(n).padStart(5, '0')}`, company: `Test Company ${n}`, city: 'Pune', state: 'Maharashtra',
   category: 'Auto parts', password: 'a-long-password', password2: 'a-long-password', terms: '1' });
 async function signup(n, extra = {}, who = 'p' + n) {
   const res = await post('/tools/signup', { ...person(n), _ft: await formTokenOf('/tools/signup'), ...extra }, who);
@@ -696,7 +696,7 @@ test('security headers on tool pages', { skip }, async () => {
 // ---------------------------------------------------------------- the easier start, and the bugs found in the review
 const freshAccount = async (n, extra = {}) => { // its own address: the sign-up limit (5 per hour per address) is used up by now
   const res = await fetch(base + '/tools/signup', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': `198.51.100.${n}` },
-    body: form({ name: `Person ${n}`, email: `person${n}@example.com`, phone: '98765 43210', company: `Test Company ${n}`, password: 'eight888', terms: '1', _ft: await formTokenOf('/tools/signup'), ...extra }) });
+    body: form({ name: `Person ${n}`, email: `person${n}@example.com`, phone: `98765 ${String(n).padStart(5, '0')}`, company: `Test Company ${n}`, password: 'eight888', terms: '1', _ft: await formTokenOf('/tools/signup'), ...extra }) });
   keepCookie(res, 'p' + n); return res;
 };
 const liveAccount = async n => { // signed up, set up, confirmed and online
@@ -710,7 +710,7 @@ const liveAccount = async n => { // signed up, set up, confirmed and online
 test('sign up: only five fields; then straight to the quick setup, which saves city, state and kind of work', { skip }, async () => {
   const res = await freshAccount(70);
   assert.equal(res.status, 302); assert.equal(res.headers.get('location'), '/tools/setup');
-  const [[a]] = await db.pool.query("SELECT phone FROM accounts WHERE email = 'person70@example.com'"); assert.equal(a.phone, '+919876543210');
+  const [[a]] = await db.pool.query("SELECT phone FROM accounts WHERE email = 'person70@example.com'"); assert.equal(a.phone, '+919876500070');
   const page = await (await get('/tools/setup', 'p70')).text(); assert.match(page, /name="category"/); assert.match(page, /id="tagIdeas"/);
   assert.equal((await api('/tools/api/setup', setupBody(70, { city: 'Nashik', state: 'Maharashtra', category: 'Auto parts' }), 'p70')).status, 200);
   const [[c]] = await db.pool.query("SELECT city, state, category FROM companies WHERE name = 'Test Company 70'");
@@ -818,6 +818,49 @@ test('upload: a damaged photo gets a plain message and leaves no files behind', 
   const fd = new FormData(); fd.append('image', new Blob([broken], { type: 'image/jpeg' }), 'x.jpg');
   const r = await fetch(base + '/tools/api/upload', { method: 'POST', headers: { cookie: jar.p73, 'x-csrf-token': await csrfOf('p73') }, body: fd });
   const j = await r.json(); assert.ok(j.error); assert.doesNotMatch(j.error, /vips|jpeg/i);
+});
+
+// ---------------------------------------------------------------- ideas taken from the second catalog (main): mobile login, address change, one visit per visitor
+test('log in with the mobile number works too; one mobile number = one account', { skip }, async () => {
+  const res = await freshAccount(80); assert.equal(res.status, 302);
+  const login = async (who, password = 'eight888') => fetch(base + '/tools/login', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': '198.51.100.180' }, body: form({ email: who, password, _ft: await formTokenOf('/tools/login') }) });
+  for (const who of ['98765 00080', '+91 98765-00080', '098765 00080', 'person80@example.com']) assert.equal((await login(who)).status, 302, who);
+  const wrong = await login('98765 00080', 'not-it'); assert.equal(wrong.status, 401); assert.match(await wrong.text(), /Wrong email, mobile number or password/);
+  const again = await freshAccount(81, { phone: '9876500080' }); // someone else with the same mobile number
+  assert.equal(again.status, 422); assert.match(await again.text(), /mobile number already exists\. <a href="\/tools\/login">Log in<\/a>/);
+  const [[n]] = await db.pool.query("SELECT COUNT(*) n FROM accounts WHERE email = 'person81@example.com'"); assert.equal(n.n, 0);
+  // the profile cannot take another account's mobile number either
+  await freshAccount(82);
+  const p = await post('/tools/profile', { name: 'Person 82', phone: '98765 00080', _csrf: await csrfOf('p82') }, 'p82');
+  assert.equal(p.status, 422); assert.match(await p.text(), /Another account already uses this mobile number/);
+});
+
+test('page address: can be changed on the Share page; rules are checked; the old link sends visitors to the new one', { skip }, async () => {
+  await liveAccount(83);
+  const change = async slug => post('/tools/share/address', { slug, _csrf: await csrfOf('p83') }, 'p83');
+  assert.match(await (await get('/tools/share', 'p83')).text(), /name="slug" value="test-company-83"/);
+  for (const [slug, why] of [['admin', /kept by Maalbecho/], ['ab', /at least 3/], ['test-company-1', /already used by another company\. Try &quot;test-company-1-\d&quot;/]]) {
+    const r = await change(slug); assert.equal(r.status, 422, slug); assert.match(await r.text(), why);
+  }
+  const ok = await change('Rao Steel Pune!'); assert.equal(ok.status, 302); assert.equal(ok.headers.get('location'), '/tools/share?m=address');
+  const [[c]] = await db.pool.query("SELECT slug FROM companies WHERE name = 'Test Company 83'"); assert.equal(c.slug, 'rao-steel-pune');
+  assert.equal((await pubGet('rao-steel-pune')).status, 200);
+  const old = await pubGet('test-company-83'); assert.equal(old.status, 301); assert.equal(old.headers.get('location'), '/manufacturers/rao-steel-pune/');
+  assert.match(await (await get('/tools/share?m=address', 'p83')).text(), /The old link still works/);
+  // another company cannot take the old address, but the owner can go back to it
+  const other = await post('/tools/share/address', { slug: 'test-company-83', _csrf: await csrfOf('p73') }, 'p73'); assert.equal(other.status, 422);
+  assert.equal((await change('test-company-83')).status, 302);
+  assert.equal((await pubGet('test-company-83')).status, 200);
+  assert.equal((await pubGet('rao-steel-pune')).status, 301);
+  assert.equal((await post('/tools/share/address', { slug: 'new-one' }, 'p83')).status, 403); // no CSRF token
+});
+
+test('visits: the same visitor opening the page again the same day is counted once', { skip }, async () => {
+  const send = xff => fetch(base + '/manufacturers/test-company-83/event', { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0', 'x-forwarded-for': xff }, body: JSON.stringify({ type: 'view', source: 'direct' }) });
+  const count = async () => (await db.pool.query("SELECT COUNT(*) n FROM page_events e JOIN companies c ON c.id = e.company_id WHERE c.slug = 'test-company-83' AND e.type = 'view'"))[0][0].n;
+  const before = await count();
+  await send('203.0.113.201'); await send('203.0.113.201'); await send('203.0.113.201'); await send('203.0.113.202');
+  assert.equal(await count(), before + 2);
 });
 
 test.after(async () => {

@@ -20,6 +20,13 @@ test('enquiry: good input is cleaned; phone and name are needed', () => {
   assert.equal(validateLead({ name: 'Ravi', phone: '9876543210' }).errors.length, 0); // email is optional
 });
 
+test('visits: one count per visitor per day (India time); a new day counts again', async () => {
+  const { firstVisitToday } = await import('../leads.mjs');
+  const d = new Date('2026-12-07T10:00:00Z');
+  assert.equal(firstVisitToday('a|x', d), true); assert.equal(firstVisitToday('a|x', d), false); assert.equal(firstVisitToday('b|x', d), true);
+  assert.equal(firstVisitToday('a|x', new Date('2026-12-07T19:00:00Z')), true, 'after midnight in India it is a new day');
+});
+
 test('enquiry: long text is cut and the source is made safe', () => {
   const { values } = validateLead({ name: 'x'.repeat(500), phone: '9876543210', message: 'm'.repeat(5000), product: 'p'.repeat(500), source: '<script>alert(1)</script>' });
   assert.equal(values.name.length, 80); assert.equal(values.message.length, 1000); assert.equal(values.product.length, 120); assert.equal(values.source, 'scriptalert1script');
