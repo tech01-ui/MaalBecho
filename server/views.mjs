@@ -100,7 +100,7 @@ export function editor({ post, errors, user, csrf, isNew, msg }) {
      <div class="hb-framewrap" id="fullFrameWrap"><iframe id="fullFrame" name="fullFrame" sandbox="" title="Preview of the article"></iframe><p class="hb-empty" id="fullEmpty">Click <b>Preview</b> to see how the article will look on the blog.</p></div>
      <div id="fullNotes" class="hb-notes" role="status" aria-live="polite"></div></div>
    </div>
-   <textarea id="initialBody" hidden>${esc(p.body_mode === 'html' ? unwrapFull(p.body_html) : p.body_html)}</textarea><input type="hidden" id="bodyHtml" name="body_html"><input type="hidden" id="bodyJson" name="body_json"><input type="hidden" id="bodyMode" name="body_mode" value="${mode}">${jsonScript('sectionSchema', SECTION_TYPES)}${jsonScript('sectionsInit', sec ? (() => { try { return JSON.parse(p.body_json); } catch { return []; } })() : [])}</div>
+   <textarea id="initialBody" hidden>${esc(mode === 'sections' ? '' : p.body_mode === 'html' ? unwrapFull(p.body_html) : p.body_html)}</textarea><input type="hidden" id="bodyHtml" name="body_html"><input type="hidden" id="bodyJson" name="body_json"><input type="hidden" id="bodyMode" name="body_mode" value="${mode}">${jsonScript('sectionSchema', SECTION_TYPES)}${jsonScript('sectionsInit', sec ? (() => { try { return JSON.parse(p.body_json); } catch { return []; } })() : [])}</div>
  </div>
  <aside class="side">
   <div class="card"><h2>Publishing</h2>

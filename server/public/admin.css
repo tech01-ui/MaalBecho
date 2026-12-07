@@ -75,7 +75,7 @@ dialog.hb::backdrop{background:#12283d99}
 .card.guide{line-height:1.6}.card.guide pre{background:#f4f6f8;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:13px}.card.guide code{font-family:Consolas,monospace}
 .card.guide table{font-size:14px}.card.guide h2{font-size:22px;margin:26px 0 10px}.card.guide h3{font-size:18px;margin:20px 0 8px}
 @media(max-width:860px){.hb-body{grid-template-columns:1fr}#hbCode,.hb-framewrap{min-height:260px}dialog.hb{width:100vw;max-height:100vh;border-radius:0}}
-input[hidden]{display:none}
+input[hidden],textarea[hidden],select[hidden]{display:none}
 
 /* ---- HTML code mode (whole article as code) ---- */
 .modebar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 10px}
