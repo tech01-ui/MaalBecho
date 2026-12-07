@@ -291,3 +291,16 @@ footer p a{color:#f9b17b;text-decoration:none}footer p a:hover{text-decoration:u
 @keyframes clients-scroll{to{transform:translateX(calc(-1 * var(--shift,0px)))}}
 @media(max-width:560px){.clients-label{padding-left:16px}.clients{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.marquee.js .marquee-track{animation:none}.clients .marquee{overflow-x:auto}}
+
+/* Post page: the article footer (tags, share) is divided from the text, and "More from the blog" is its own section. */
+.article-foot{border-top:1px solid var(--line);margin-top:44px;padding-top:6px}
+.article-foot .tags{margin-top:22px}
+.article-foot+.cta-box{margin-top:36px}
+section.more{border-top:1px solid var(--line);padding:64px 0 72px}
+.more-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 28px}
+.more-head h2{margin:0;font-size:clamp(24px,2.4vw,30px);letter-spacing:-.5px}
+.more-head .text-link{font-size:15px}
+section.more .posts{grid-template-columns:repeat(3,minmax(0,1fr))}
+section.more .post-card{background:#fff}
+@media(max-width:1000px){section.more .posts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){section.more{padding:44px 0 52px}section.more .posts{grid-template-columns:1fr}}

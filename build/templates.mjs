@@ -76,16 +76,18 @@ export function blogIndex({ posts, page: n, pages, url, tagPages }) {
 }
 
 export function post({ ps, related, cover, og, tagPages, robots }) {
+  const hideCta = !!ps.hideCta;
   const crumbItems = [{ name: 'Home', href: '/' }, { name: 'Blog', href: '/blog/' }, { name: ps.title, href: ps.url }];
   const desc = ps.seoDescription || ps.excerpt;
   const url = SITE + ps.url;
   const toc = ps.body.toc.length >= 3 ? `<aside class="toc" aria-label="Table of contents"><strong>In this article</strong><ol>${ps.body.toc.map(t => `<li><a href="#${t.id}">${esc(t.text)}</a></li>`).join('')}</ol></aside>` : '';
   const tags = ps.tags.length ? `<ul class="tags">${ps.tags.map(t => `<li>${tagPages.has(slugOf(t)) ? `<a href="/blog/tag/${slugOf(t)}/">${esc(t)}</a>` : `<span>${esc(t)}</span>`}</li>`).join('')}</ul>` : '';
   const share = `<div class="share"><span>Share:</span><a href="https://wa.me/?text=${encodeURIComponent(ps.title + ' ' + url)}" target="_blank" rel="noopener">WhatsApp</a><a href="https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}" target="_blank" rel="noopener">LinkedIn</a><a href="https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(ps.title)}" target="_blank" rel="noopener">X</a><button type="button" data-copy="${esc(url)}">Copy link</button></div>`;
-  const relatedHtml = related.length ? `<section class="cream"><div class="wrap"><h2>Keep reading</h2><div class="posts">${related.map(r => postCard(r, tagPages)).join('')}</div></div></section>` : '';
+  const relatedHtml = related.length ? `<section class="cream more" aria-labelledby="more-title"><div class="wrap"><div class="more-head"><h2 id="more-title">More from the blog</h2><a class="text-link" href="/blog/">View all posts →</a></div><div class="posts">${related.map(r => postCard(r, tagPages)).join('')}</div></div></section>` : '';
+  const ctaBox = hideCta ? '' : `<div class="cta-box"><div><h2>Want more distributors and new markets?</h2><p>Talk to us about where your next growth can come from.</p></div><a class="btn" href="/#enquire" data-cta="blog_post">Book a Free Consultation →</a></div>`;
   const body = `<section class="page-head"><div class="wrap">${crumbs(crumbItems)}<h1>${esc(ps.title)}</h1><p class="lead">${esc(ps.excerpt)}</p><div class="meta"><span>By ${esc(ps.author)}</span><span><time datetime="${ps.date}">${fmtDate(ps.date)}</time></span>${ps.updated && ps.updated !== ps.date ? `<span>Updated <time datetime="${ps.updated}">${fmtDate(ps.updated)}</time></span>` : ''}<span>${ps.body.minutes} min read</span></div></div></section>
-<section style="padding-top:44px"><div class="wrap"><div class="article-wrap"><article>${cover ? `<div class="article-cover">${cover}</div>` : ''}<div class="prose">${ps.body.html}</div>${tags}${share}
-<div class="cta-box"><div><h2>Want more distributors and new markets?</h2><p>Talk to us about where your next growth can come from.</p></div><a class="btn" href="/#enquire" data-cta="blog_post">Book a Free Consultation →</a></div></article>${toc}</div></div></section>${relatedHtml}`;
+<section style="padding-top:44px"><div class="wrap"><div class="article-wrap"><article>${cover ? `<div class="article-cover">${cover}</div>` : ''}<div class="prose">${ps.body.html}</div><div class="article-foot">${tags}${share}</div>
+${ctaBox}</article>${toc}</div></div></section>${relatedHtml}`;
   const ld = [{ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: trim(ps.title, 110), description: desc, image: [og],
     datePublished: ps.date, dateModified: ps.updated || ps.lastmod || ps.date, author: { '@type': 'Organization', name: ps.author === 'Maalbecho Team' ? NAME : ps.author, url: SITE },
     publisher: { ...orgLd }, mainEntityOfPage: { '@type': 'WebPage', '@id': url }, keywords: ps.tags.join(', ') || undefined, inLanguage: 'en-IN' }, crumbLd(crumbItems)];

@@ -77,3 +77,24 @@ test('output order follows the section order', () => {
   const { html } = build([{ type: 'quote', data: { text: 'FIRST' } }, { type: 'quote', data: { text: 'SECOND' } }]);
   assert.ok(html.indexOf('FIRST') < html.indexOf('SECOND'));
 });
+
+import { compileStored, ctaHidden } from '../../build/lib/sections.mjs';
+test('steps badges are circles: row aligns to the top, no fixed height', () => {
+  const { html } = build([{ type: 'steps', data: { items: [{ title: 'A', text: 'a\nb\nc' }, { title: 'B', text: '' }] } }]);
+  assert.match(html, /display:flex;align-items:flex-start/); assert.ok(!/[; "]height:/.test(html)); assert.match(html, /border-radius:50%/);
+});
+test('standard banner: auto hides it only when the post has a CTA section', () => {
+  const withCta = JSON.stringify([{ type: 'text', data: {} }, { type: 'cta', data: {} }]);
+  assert.equal(ctaHidden({ cta_mode: 'auto', body_json: withCta }), true);
+  assert.equal(ctaHidden({ cta_mode: 'auto', body_json: JSON.stringify([{ type: 'text', data: {} }]) }), false);
+  assert.equal(ctaHidden({ cta_mode: 'auto', body_json: '' }), false);
+  assert.equal(ctaHidden({ cta_mode: 'show', body_json: withCta }), false);
+  assert.equal(ctaHidden({ cta_mode: 'hide', body_json: '' }), true);
+  assert.equal(ctaHidden({ cta_mode: 'auto', body_json: '{bad' }), false);
+  assert.equal(ctaHidden(null), false);
+});
+test('compileStored rebuilds the stored wrapper and is idempotent', () => {
+  const json = JSON.stringify([{ type: 'quote', data: { text: 'Hi' } }]);
+  const a = compileStored(json); assert.match(a, /^<div class="html-block html-full">/); assert.equal(compileStored(json), a);
+  assert.equal(compileStored('[]'), ''); assert.equal(compileStored('nope'), '');
+});

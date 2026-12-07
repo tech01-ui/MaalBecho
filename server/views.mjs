@@ -105,6 +105,7 @@ export function editor({ post, errors, user, csrf, isNew, msg }) {
  <aside class="side">
   <div class="card"><h2>Publishing</h2>
    <label>Publish date<input type="date" name="published_at" value="${esc((p.published_at || '').slice(0, 10))}" required></label>
+   <label>Standard banner at the end<select name="cta_mode"><option value="auto"${p.cta_mode === 'show' || p.cta_mode === 'hide' ? '' : ' selected'}>Automatic: hide it if this post has its own banner</option><option value="show"${p.cta_mode === 'show' ? ' selected' : ''}>Always show</option><option value="hide"${p.cta_mode === 'hide' ? ' selected' : ''}>Hide</option></select><small class="muted">The "Book a Free Consultation" box under every post.</small></label>
    <p class="muted">Status: <span class="badge ${p.status}">${p.status === 'published' ? 'Published' : 'Draft'}</span><br>A future date schedules the post.</p></div>
   <div class="card"><h2>Cover image</h2>
    <input type="hidden" id="coverPath" name="cover_path" value="${esc(p.cover_path)}">
