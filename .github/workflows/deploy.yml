@@ -35,6 +35,7 @@ jobs:
       - name: Build case-study pages
         run: |
           npm ci
+          npm test
           npm run build
 
       - name: Commit generated pages
@@ -62,4 +63,5 @@ jobs:
             git reset --hard origin/main
             npm ci --omit=dev || echo "npm install failed or Node is not installed yet (see deploy/SETUP.md)"
             sudo -n systemctl restart maalbecho-blog || echo "Blog service is not set up yet (see deploy/SETUP.md)"
+            sudo -n systemctl restart maalbecho-catalog || echo "Catalog service is not set up yet (see deploy/SETUP-CATALOG.md)"
             echo "Deployed commit: $(git log -1 --oneline)"

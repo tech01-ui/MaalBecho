@@ -4,3 +4,4 @@ Disallow: /assets/case-studies/*.pdf$
 Disallow: /admin/
 
 Sitemap: https://maalbecho.com/sitemap.xml
+Sitemap: https://maalbecho.com/manufacturers/sitemap.xml

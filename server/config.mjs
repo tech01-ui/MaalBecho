@@ -2,6 +2,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+// `--production` on the command line works like NODE_ENV=production, also on Windows (npm start, npm run start:catalog).
+if (process.argv.includes('--production')) process.env.NODE_ENV = 'production';
+
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const PORT = Number(process.env.PORT) || 3100;
 export const HOST = process.env.HOST || '127.0.0.1';
