@@ -24,8 +24,11 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-copy]');
     if (!b) return;
-    var url = b.getAttribute('data-copy'), old = b.textContent;
-    function ok() { b.textContent = 'Copied ✓'; setTimeout(function () { b.textContent = old; }, 1800); }
+    var url = b.getAttribute('data-copy'), old = b.textContent, icon = !!b.querySelector('svg');
+    function ok() {
+      if (icon) { b.classList.add('copied'); setTimeout(function () { b.classList.remove('copied'); }, 1800); return; } // icon button: small "Copied" tip
+      b.textContent = 'Copied ✓'; setTimeout(function () { b.textContent = old; }, 1800);
+    }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function () {});
     else { var t = document.createElement('textarea'); t.value = url; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); ok(); } catch (x) {} t.remove(); }
   });

@@ -297,6 +297,14 @@
       .catch(function (e) { alert(e.message); }).then(function () { coverFile.value = ''; });
   });
   $('coverRemove').addEventListener('click', function () { coverPath.value = ''; coverBox.hidden = true; dirty = true; });
+  // Hero picture (behind the title on the post page)
+  var heroPath = $('heroPath'), heroBox = $('heroBox'), heroImg = $('heroImg'), heroFile = $('heroFile');
+  heroFile.addEventListener('change', function () {
+    var f = heroFile.files[0]; if (!f) return;
+    upload(f).then(function (j) { heroPath.value = j.src; heroImg.src = j.src; heroBox.hidden = false; dirty = true; })
+      .catch(function (e) { alert(e.message); }).then(function () { heroFile.value = ''; });
+  });
+  $('heroRemove').addEventListener('click', function () { heroPath.value = ''; heroBox.hidden = true; dirty = true; });
 
   // ---- Submit ----
   function syncBody() {

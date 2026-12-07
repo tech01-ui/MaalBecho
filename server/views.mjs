@@ -113,6 +113,11 @@ export function editor({ post, errors, user, csrf, isNew, msg }) {
    <input type="file" id="coverFile" accept="image/jpeg,image/png,image/webp,image/gif">
    <small class="muted">Landscape works best (16:9, e.g. 1600×900). JPG, PNG, WebP or GIF, up to 10 MB.</small>
    <label>Image description<input name="cover_alt" value="${esc(p.cover_alt)}" maxlength="140" placeholder="Describe the image in a few words"></label></div>
+  <div class="card"><h2>Hero picture</h2>
+   <input type="hidden" id="heroPath" name="hero_path" value="${esc(p.hero_path || '')}">
+   <div id="heroBox" class="cover"${p.hero_path ? '' : ' hidden'}><img id="heroImg" alt="" src="${esc(p.hero_path || '')}"><button type="button" id="heroRemove" class="linklike danger">Remove</button></div>
+   <input type="file" id="heroFile" accept="image/jpeg,image/png,image/webp,image/gif">
+   <small class="muted">Optional. A wide picture shown <b>behind the title</b> at the top of the post, with a dark layer so the white title stays easy to read. Leave empty for the plain light header.</small></div>
   <div class="card"><h2>Topics</h2><label class="sr">Topics<input name="tags" value="${esc((p.tags || []).join(', '))}" placeholder="Distribution, Growth"></label><small class="muted">1–3 topics, separated by commas.</small></div>
   <details class="card"><summary><h2>SEO (optional)</h2></summary>
    <label>SEO title <small id="stCount" class="count"></small><input id="seoTitle" name="seo_title" value="${esc(p.seo_title)}" maxlength="70" placeholder="Leave blank to use the title"></label>

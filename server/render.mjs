@@ -68,7 +68,7 @@ async function shape(row) {
   return {
     title: row.title, slug: row.slug, date, updated: updated > date ? updated : null, lastmod: updated, author: row.author_name,
     excerpt: row.excerpt || plainText(row.body_html).slice(0, 155) + '…', tags: row.tags, cover: row.cover_path, coverAlt: row.cover_alt || row.title,
-    seoTitle: row.seo_title, seoDescription: row.seo_description, url: `/blog/${row.slug}/`, body, hideCta: ctaHidden(row),
+    seoTitle: row.seo_title, seoDescription: row.seo_description, url: `/blog/${row.slug}/`, body, hideCta: ctaHidden(row), hero: row.hero_path || '',
     cardImg: await imgTag(row.cover_path, row.cover_alt || row.title, { sizes: '(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 360px' }),
   };
 }
@@ -99,7 +99,8 @@ async function postHtml(row, list, robots) {
     .map(o => ({ o, score: o.tags.filter(t => mine.includes(slugify(t))).length }))
     .sort((a, b) => b.score - a.score || b.o.date.localeCompare(a.o.date)).slice(0, 3).map(x => x.o);
   const cover = await imgTag(ps.cover, ps.coverAlt, { sizes: '(max-width: 1000px) 100vw, 840px', eager: true });
-  return T.post({ ps, related: related, cover: cover && `${cover}`, og: ogFor(ps.cover), tagPages, robots })
+  const heroImg = ps.hero ? await imgTag(ps.hero, '', { sizes: '100vw', eager: true }) : '';
+  return T.post({ ps, related: related, cover: cover && `${cover}`, heroImg, og: ogFor(ps.cover), tagPages, robots })
     .replace(/<div class="article-cover">\s*<\/div>/, '');
 }
 export const renderPost = slug => cached(`post:${slug}`, async () => {
