@@ -11,6 +11,8 @@ This project is the website **maalbecho.com**. It has four parts:
 
 In production, nginx sends each address to the right service. On your computer you open each service on its own port.
 
+> **Working on this project?** Read the rules first: [CONTRIBUTING.md](CONTRIBUTING.md) (setup in short, Git rules, code rules, checklist before a Pull Request, how going live works).
+
 ---
 
 ## 1. What you need
@@ -32,7 +34,7 @@ Run these in a terminal inside the project folder.
 
 ### Step 1. Get the code and install packages
 ```powershell
-git clone <repository-url> MaalBecho
+git clone https://github.com/tech01-ui/MaalBecho.git MaalBecho
 cd MaalBecho
 npm install
 ```
@@ -107,14 +109,14 @@ Open **http://127.0.0.1:3200/tools/**
 **Try the whole flow**
 1. Open `/tools/signup` and create an account.
 2. Open **http://localhost:8025** (Mailpit) and click the "Confirm your email" link.
-3. Do the quick setup, then press **Deploy** in the editor.
+3. Do the quick setup (it opens by itself after sign up), then press **Put online** in the editor.
 4. Open the public page, send an enquiry, and see it in `/tools/leads`.
 
 **Make yourself an admin**
 ```powershell
 node --env-file=.env.catalog catalog/cli.mjs make-admin you@example.com
 ```
-Then log out and in again. An **Admin** link appears at the top.
+Then log out and in again. A **Maalbecho team** group (Companies, All enquiries, Reports) appears in the left menu.
 
 ### Blog service
 ```powershell
@@ -137,7 +139,7 @@ Edit case studies in `content/case-studies/*.md`.
 ```powershell
 npm test
 ```
-This runs about 90 fast tests (no database needed). The 47 database tests are skipped.
+This runs about 160 fast tests (no database needed). The database tests (about 70) are skipped.
 
 To run **all** tests, including the Digital Catalog tests that use MySQL:
 ```powershell
