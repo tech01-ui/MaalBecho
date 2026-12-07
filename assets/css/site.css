@@ -280,14 +280,14 @@ footer p a{color:#f9b17b;text-decoration:none}footer p a:hover{text-decoration:u
 .toc a{overflow-wrap:anywhere}
 
 /* Home: slim "Trusted by" announcement bar above the nav (client names scroll left). Names only. */
-.clients{display:flex;align-items:center;height:40px;background:var(--navy);color:white;font-size:13px;overflow:hidden}
-.clients-label{flex:none;padding:0 16px 0 28px;color:var(--orange);font-weight:700;letter-spacing:1.5px;text-transform:uppercase;font-size:11px}
+.clients{display:flex;align-items:center;height:60px;background:var(--navy);color:white;font-size:20px;overflow:hidden}
+.clients-label{flex:none;padding:0 24px 0 42px;color:var(--orange);font-weight:700;letter-spacing:1.5px;text-transform:uppercase;font-size:16px}
 .clients .marquee{flex:1;min-width:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent);mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
 .marquee-track{list-style:none;margin:0;padding:0;display:flex;flex-wrap:nowrap;width:max-content}
 .marquee-track li{flex:none;display:inline-flex;align-items:center;white-space:nowrap;font-weight:700;color:#ffffffd9}
-.marquee-track li::after{content:'';width:4px;height:4px;border-radius:50%;background:var(--orange);margin:0 26px}
+.marquee-track li::after{content:'';width:6px;height:6px;border-radius:50%;background:var(--orange);margin:0 39px}
 .marquee.js .marquee-track{animation:clients-scroll var(--dur,40s) linear infinite}
 .clients .marquee:hover .marquee-track,.clients.paused .marquee-track{animation-play-state:paused}
 @keyframes clients-scroll{to{transform:translateX(calc(-1 * var(--shift,0px)))}}
-@media(max-width:560px){.clients-label{padding-left:16px}.clients{font-size:12px}}
+@media(max-width:560px){.clients-label{padding-left:16px;font-size:13px}.clients{height:52px;font-size:17px}}
 @media(prefers-reduced-motion:reduce){.marquee.js .marquee-track{animation:none}.clients .marquee{overflow-x:auto}}
