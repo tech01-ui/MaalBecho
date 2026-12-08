@@ -1,49 +1,24 @@
 #!/usr/bin/env node
-// Digital Catalog server tool. Usage (from the project folder, as the same Linux user as the service):
-//   node catalog/cli.mjs create-staff <email> "<Full name>"     Maalbecho team member (admin panel)
-//   node catalog/cli.mjs reset-password <email>
-//   node catalog/cli.mjs list-staff
-//   node catalog/cli.mjs verify-email <email>                  mark an email as confirmed (support cases)
-//   node catalog/cli.mjs send-mail                             send waiting emails now
-import crypto from 'node:crypto';
-import { accounts } from './db.mjs';
-import { hashPassword } from './auth.mjs';
-import { flush } from './mail.mjs';
-import { cleanEmail } from './lib/sections.mjs';
+// Server admin tool for the Digital Catalog.  Usage (from the project folder):
+//   node catalog/cli.mjs migrate                 create or update the database tables
+//   node catalog/cli.mjs make-admin <email>      let this account use the admin panel
+//   node catalog/cli.mjs list-accounts
+import { connect, migrate, q } from './db.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
-const pw = () => crypto.randomBytes(12).toString('base64url');
-
-switch (cmd) {
-  case 'create-staff': {
-    const [email, name] = args;
-    if (!cleanEmail(email) || !name) { console.error('Usage: create-staff <email> "<Full name>"'); process.exit(1); }
-    if (accounts.byEmail(email)) { console.error('That email already has an account.'); process.exit(1); }
-    const p = pw();
-    accounts.create({ email: cleanEmail(email), name, passwordHash: hashPassword(p), role: 'staff', verified: true });
-    console.log(`Created staff ${email}\nTemporary password: ${p}\nLog in at /tools/catalog/login and change it under Settings.`);
-    break;
+await connect();
+try {
+  switch (cmd) {
+    case 'migrate': await migrate(); console.log('Database is up to date.'); break;
+    case 'make-admin': {
+      const r = await q("UPDATE accounts SET role = 'admin' WHERE email = ?", [String(args[0] || '').toLowerCase()]);
+      console.log(r.affectedRows ? `${args[0]} is now an admin.` : 'No account with that email.');
+      break;
+    }
+    case 'list-accounts':
+      for (const a of await q('SELECT a.id, a.email, a.role, a.status, c.slug, c.status cs FROM accounts a LEFT JOIN companies c ON c.account_id = a.id ORDER BY a.id'))
+        console.log(`${a.id}\t${a.email}\t${a.role}\t${a.status}\t${a.slug || '-'} (${a.cs || '-'})`);
+      break;
+    default: console.log('Commands: migrate, make-admin <email>, list-accounts'); process.exitCode = cmd ? 1 : 0;
   }
-  case 'reset-password': {
-    const a = accounts.byEmail(args[0]);
-    if (!a) { console.error('No such account.'); process.exit(1); }
-    const p = pw(); accounts.setPassword(a.id, hashPassword(p));
-    console.log(`New temporary password for ${a.email}: ${p}`);
-    break;
-  }
-  case 'list-staff':
-    for (const a of accounts.staff()) console.log(`${a.id}\t${a.email}\t${a.name}\t${a.active ? 'active' : 'disabled'}`);
-    break;
-  case 'verify-email': {
-    const a = accounts.byEmail(args[0]);
-    if (!a) { console.error('No such account.'); process.exit(1); }
-    accounts.setVerified(a.id); console.log(`Marked ${a.email} as confirmed.`);
-    break;
-  }
-  case 'send-mail':
-    await flush(); console.log('Done.');
-    break;
-  default:
-    console.log('Commands: create-staff, reset-password, list-staff, verify-email, send-mail');
-    process.exit(cmd ? 1 : 0);
-}
+} finally { process.exit(process.exitCode || 0); }

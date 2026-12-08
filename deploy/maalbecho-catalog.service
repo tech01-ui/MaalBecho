@@ -1,10 +1,10 @@
 [Unit]
-Description=Maalbecho Digital Catalog (/tools/ and /manufacturers/)
-After=network.target
+Description=Maalbecho Digital Catalog (sign up, editor, company pages)
+After=network.target mysql.service
 
 [Service]
 Type=simple
-# Same user as maalbecho-blog: the account that owns /var/www/maalbecho
+# Change User to the account that owns /var/www/maalbecho (the same user GitHub Actions logs in as)
 User=deploy
 WorkingDirectory=/var/www/maalbecho
 EnvironmentFile=/etc/maalbecho-catalog.env

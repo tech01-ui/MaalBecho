@@ -1,214 +1,213 @@
-// Public catalog pages: page JSON -> HTML. Mobile first, no framework, one small script (page.js).
-// Every value the company typed is escaped here; there is no way to put HTML or script on a page.
+// Draws a company page from its data. Used for the live preview in the editor, the full preview, and the public page.
+// Everything that came from the company is escaped here, so there is no way for it to add HTML or script.
+// The look comes from public/page.css (mobile first). Sections share one container, one spacing rhythm and one heading style.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { ROOT, SITE_URL, BASE, PUBLIC_BASE, GTM_ID } from './config.mjs';
-import { variants } from './images.mjs';
-import { accentOf, TYPE, section, products } from './lib/sections.mjs';
+import { esc } from '../build/templates.mjs';
+import { SITE_URL, UPLOAD_DIR, ROOT } from './config.mjs';
+import { TYPE } from './sections.mjs';
+import { accentVars } from './color.mjs';
+import { initials } from './avatar.mjs';
+import { WA_PATH } from './icons.mjs';
 
-export const e = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const ml = s => e(s).replace(/\r?\n/g, '<br>');
-const paras = s => String(s ?? '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean).map(p => `<p>${ml(p)}</p>`).join('');
-const json = o => JSON.stringify(o).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ');
-const trim = (s, n) => (s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…');
+const CSS_FILE = path.join(ROOT, 'catalog/public/page.css');
+let cssV = '1', cssAt = 0;
+const cssVersion = () => { // re-read at most once every few seconds
+  if (Date.now() - cssAt > 5000) { try { cssV = crypto.createHash('md5').update(fs.readFileSync(CSS_FILE)).digest('hex').slice(0, 8); } catch { /* keep old */ } cssAt = Date.now(); }
+  return cssV;
+};
 
-// Cache-busting version for the page assets.
-let assetV = '';
-export function assetVersion() {
-  if (!assetV) {
-    const dir = path.join(ROOT, 'catalog/public'), h = crypto.createHash('md5');
-    for (const f of fs.readdirSync(dir).sort()) h.update(fs.readFileSync(path.join(dir, f)));
-    assetV = h.digest('hex').slice(0, 8);
-  }
-  return assetV;
+// ---------- small helpers ----------
+const paras = t => String(t || '').split(/\n{2,}/).map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+const digits = s => String(s || '').replace(/\D/g, '');
+const waLink = (n, text = '') => { let d = digits(n); if (d.length === 10) d = '91' + d; return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ''}`; };
+/** The message that is already typed when a buyer opens WhatsApp. The company can write its own; {company} becomes the company name. */
+export const waMessage = (p, product = '') => {
+  const base = (p.whatsappMessage || 'Hello {company}').replace(/\{company\}/gi, p.name).replace(/\s+/g, ' ').trim();
+  return product ? `${base.replace(/[.!?]+$/, '')}, I want to know about ${product}` : base;
+};
+const waUrl = (p, product = '') => waLink(p.whatsapp, waMessage(p, product));
+const UP = /^(\/uploads\/tools\/\d+\/[a-f0-9]{12})-(\d+)\.webp$/;
+const variantCache = new Map();
+function variants(prefix) {
+  if (variantCache.has(prefix)) return variantCache.get(prefix);
+  const rel = prefix.replace(/^\/uploads\/tools\//, '');
+  const dir = path.join(UPLOAD_DIR, path.dirname(rel)), name = path.basename(rel);
+  let out = [];
+  try { out = fs.readdirSync(dir).map(f => { const m = new RegExp(`^${name}-(\\d+)\\.webp$`).exec(f); return m && { w: +m[1], url: `${prefix}-${m[1]}.webp` }; }).filter(Boolean).sort((a, b) => a.w - b.w); } catch { /* folder missing */ }
+  if (out.length) variantCache.set(prefix, out);
+  return out;
 }
-const A = f => `${BASE}/assets/${f}?v=${assetVersion()}`;
-
-const NON_LATIN = /[\u0600-\u06FF\u0900-\u0DFF]/;
-function fontsLink(page) {
-  const fams = ['Archivo:wght@400;600;800'];
-  if (NON_LATIN.test(JSON.stringify(page))) fams.push(...['Devanagari', 'Gujarati', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Bengali', 'Gurmukhi'].map(s => `Noto+Sans+${s}:wght@400;700`), 'Noto+Naskh+Arabic:wght@400;700');
-  return `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fams.map(f => 'family=' + f.replace(/ /g, '+')).join('&')}&display=swap">`;
-}
-
+/** <img> with small sizes for phones when the file came from our uploader. */
 export function img(src, alt, { sizes = '100vw', eager = false, cls = '' } = {}) {
   if (!src) return '';
-  const vs = variants(src);
-  const load = eager ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
-  const c = cls ? ` class="${cls}"` : '';
-  if (vs.length < 2) return `<img${c} src="${e(src)}" alt="${e(alt || '')}" ${load}>`;
+  const c = cls ? ` class="${cls}"` : '', load = eager ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"';
+  const m = UP.exec(src), vs = m ? variants(m[1]) : [];
+  if (!vs.length) return `<img${c} src="${esc(src)}" alt="${esc(alt || '')}" ${load}>`;
   const pick = vs.find(v => v.w >= 960) || vs.at(-1);
-  return `<img${c} src="${e(pick.url)}" srcset="${vs.map(v => `${e(v.url)} ${v.w}w`).join(', ')}" sizes="${sizes}" alt="${e(alt || '')}" ${load}>`;
+  return `<img${c} src="${pick.url}" srcset="${vs.map(v => `${v.url} ${v.w}w`).join(', ')}" sizes="${sizes}" alt="${esc(alt || '')}" ${load}>`;
 }
 
-export const pageUrl = slug => `${PUBLIC_BASE}/${slug}/`;
-const digits = p => String(p || '').replace(/\D/g, '');
-export const waLink = (num, text) => `https://wa.me/${digits(num)}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
-const SOCIAL = [['website', 'Website'], ['linkedin', 'LinkedIn'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['x', 'X'], ['youtube', 'YouTube']];
-const ext = (href, label, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${e(href)}" target="_blank" rel="nofollow ugc noopener">${label}</a>`;
 
-// ---------------------------------------------------------------- sections
-// In the editor preview, elements carry data-ed="<path in the page JSON>" and data-edk (t: one line, m: several lines,
-// img: picture, f: open the field in the side panel), so a click on the preview can edit that value. Never on the live page.
-const at = (ctx, name, k) => (ctx.edit ? ` data-ed="${ctx.p}.${name}" data-edk="${k}"` : '');
-const atG = (ctx, path, k) => (ctx.edit ? ` data-ed="${path}" data-edk="${k}"` : '');
-const head2 = (t, ctx, name = 'title') => (t ? `<h2${at(ctx, name, 't')}>${e(t)}</h2>` : '');
-const R = {
-  hero: (d, ctx) => `<section class="hero${d.image ? ' has-img' : ''}" id="top"><div class="wrap hero-in"><div class="hero-text">
-<h1${at(ctx, 'headline', 't')}>${e(d.headline || ctx.company.name)}</h1>${d.text ? `<p class="lead"${at(ctx, 'text', 'm')}>${ml(d.text)}</p>` : ''}
-<div class="hero-btns"><a class="btn" href="#enquiry" data-enquire=""${at(ctx, 'button', 't')}>${e(d.button || 'Send an enquiry')}</a>${ctx.wa ? `<a class="btn ghost" href="${e(ctx.wa)}" data-track="wa" rel="noopener" target="_blank">WhatsApp us</a>` : ''}</div></div>
-${d.image ? `<div class="hero-img"${at(ctx, 'image', 'img')}>${img(d.image, d.imageAlt || ctx.company.name, { sizes: '(max-width: 860px) 100vw, 560px', eager: true })}</div>` : ''}</div></section>`,
+// ---------- icons (inline, so they need no files) and the action of "Enquire" buttons ----------
+const STROKE = {
+  phone: '<path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/>',
+  chat: '<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>', up: '<path d="M12 19V5M5 12l7-7 7 7"/>', down: '<path d="M12 5v14M5 12l7 7 7-7"/>', x: '<path d="M18 6L6 18M6 6l12 12"/>',
+};
+const ic = (name, size = 20) => (name === 'wa'
+  ? `<svg class="pg-ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true"><path d="${WA_PATH}"/></svg>`
+  : `<svg class="pg-ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${STROKE[name] || ''}</svg>`);
+/** Attributes for a button that asks the company something. With an enquiry form on the page it opens the form (data-enquire; page.js shows a pop-up, and without
+ *  JavaScript the link just goes to the form). With no form on the page it opens WhatsApp or a call instead, so a button never does nothing. */
+function enq(o, c, product = '') {
+  const p = c.profile;
+  if (o.hasContact) return `href="#contact"${product ? ` data-product="${esc(product)}"` : ''} data-enquire data-track="enquire"`;
+  if (p.whatsapp) return `href="${esc(waUrl(p, product))}" target="_blank" rel="noopener" data-track="whatsapp"`;
+  return p.phone ? `href="tel:${esc(p.phone)}" data-track="call"` : 'href="#top"';
+}
 
-  about: (d, ctx) => (d.text || d.title ? `<section class="about" id="about"><div class="wrap${d.image ? ' two' : ''}"><div>${head2(d.title, ctx)}<div class="prose"${at(ctx, 'text', 'p')}>${paras(d.text)}</div>
-${d.year || d.location ? `<ul class="facts">${d.year ? `<li><b${at(ctx, 'year', 't')}>${e(d.year)}</b><span>Year started</span></li>` : ''}${d.location ? `<li><b${at(ctx, 'location', 't')}>${e(d.location)}</b><span>Location</span></li>` : ''}</ul>` : ''}</div>
-${d.image ? `<div class="about-img"${at(ctx, 'image', 'img')}>${img(d.image, d.imageAlt, { sizes: '(max-width: 860px) 100vw, 520px' })}</div>` : ''}</div></section>` : ''),
+/** The same heading block in every section: small label, heading, short text. */
+const heading = (d, fallback = '') => {
+  const title = d.title || fallback;
+  return d.eyebrow || title || d.intro ? `<header class="pg-sechead">${d.eyebrow ? `<p class="pg-eyebrow">${esc(d.eyebrow)}</p>` : ''}${title ? `<h2>${esc(title)}</h2>` : ''}${d.intro ? `<p class="pg-intro">${esc(d.intro)}</p>` : ''}</header>` : '';
+};
+const sec = (cls, bg, inner, id = '') => `<section class="pg-sec ${cls ? cls + ' ' : ''}bg-${bg}"${id ? ` id="${id}"` : ''}><div class="pg-wrap">${inner}</div></section>`;
 
-  products: (d, ctx) => {
-    const items = d.items.filter(i => i.name);
-    if (!items.length) return '';
-    return `<section class="products" id="products"><div class="wrap"><div class="sec-head">${head2(d.title || 'Products', ctx)}${d.intro ? `<p${at(ctx, 'intro', 'm')}>${ml(d.intro)}</p>` : ''}
-${ctx.brochure ? `<button type="button" class="btn ghost sm" data-brochure>Download brochure</button>` : ''}</div>
-<div class="grid">${items.map(p => { const q = `items.${d.items.indexOf(p)}`; return `<article class="card" id="p-${e(p.id)}">${p.image ? `<div class="ph"${at(ctx, q + '.image', 'img')}>${img(p.image, p.imageAlt || p.name, { sizes: '(max-width: 560px) 100vw, (max-width: 980px) 50vw, 340px' })}</div>` : `<div class="ph empty" aria-hidden="true"${at(ctx, q + '.image', 'img')}></div>`}
-<div class="body"><h3${at(ctx, q + '.name', 't')}>${e(p.name)}</h3>${p.details ? `<p${at(ctx, q + '.details', 'm')}>${ml(p.details)}</p>` : ''}${p.price ? `<p class="price"${at(ctx, q + '.price', 't')}>${e(p.price)}</p>` : ''}
-<a class="btn sm" href="${e(ctx.wa ? waLink(ctx.waNum, `Hi, I am interested in ${p.name} from your Maalbecho page.`) : '#enquiry')}" data-enquire="${e(p.id)}" data-product="${e(p.name)}">Enquire</a></div></article>`; }).join('')}</div></div></section>`;
+// ---------- sections: (data, company, options, background) -> html ----------
+const SECTION = {
+  hero: (d, c, o) => {
+    const layout = d.layout || 'split', align = d.align || 'left', p = c.profile;
+    const wa = p.whatsapp && d.whatsapp !== 'no';
+    const text = `<div class="pg-herotext"><h1>${esc(d.headline)}</h1>${d.subline ? `<p class="pg-sub">${esc(d.subline)}</p>` : ''}
+      <p class="pg-actions"><a class="pg-btn" ${enq(o, c)}>${esc(d.button || 'Get a quote')}</a>${wa ? `<a class="pg-btn wa" href="${esc(waUrl(p))}" target="_blank" rel="noopener" data-track="whatsapp">${ic('wa')}WhatsApp us</a>` : ''}</p></div>`;
+    if (layout === 'background') {
+      return `<section class="pg-hero is-bg ov-${esc(d.overlay || 'medium')} h-${esc(d.height || 'standard')} al-${esc(align)}${d.image ? '' : ' no-photo'}">${d.image ? `<div class="pg-herobg">${img(d.image, d.imageAlt || '', { sizes: '100vw', eager: true })}</div>` : ''}<div class="pg-wrap pg-herobody">${text}</div></section>`;
+    }
+    if (layout === 'split' && d.image) {
+      return `<section class="pg-hero is-split side-${esc(d.imageSide || 'right')} size-${esc(d.imageSize || 'medium')} al-${esc(align)}"><div class="pg-wrap pg-herogrid">${text}<div class="pg-heroimg">${img(d.image, d.imageAlt || p.name, { sizes: '(max-width: 800px) 100vw, 560px', eager: true })}</div></div></section>`;
+    }
+    return `<section class="pg-hero is-text al-${esc(align)}"><div class="pg-wrap">${text}</div></section>`;
   },
-
-  why: (d, ctx) => { const items = d.items.filter(i => i.title || i.text); return items.length ? `<section class="why" id="why"><div class="wrap">${head2(d.title, ctx)}<div class="points">${items.map((p, n) => { const q = `items.${d.items.indexOf(p)}`; return `<div class="point"><span class="num" aria-hidden="true">${n + 1}</span><h3${at(ctx, q + '.title', 't')}>${e(p.title)}</h3>${p.text ? `<p${at(ctx, q + '.text', 'm')}>${ml(p.text)}</p>` : ''}</div>`; }).join('')}</div></div></section>` : ''; },
-
-  numbers: (d, ctx) => { const items = d.items.filter(i => i.number || i.label); return items.length ? `<section class="numbers"><div class="wrap"><ul>${items.map(i => { const q = `items.${d.items.indexOf(i)}`; return `<li><b${at(ctx, q + '.number', 't')}>${e(i.number)}</b><span${at(ctx, q + '.label', 't')}>${e(i.label)}</span></li>`; }).join('')}</ul></div></section>` : ''; },
-
-  gallery: (d, ctx) => { const items = d.items.filter(i => i.image); return items.length ? `<section class="gallery" id="gallery"><div class="wrap">${head2(d.title, ctx)}<div class="pics">${items.map(i => { const q = `items.${d.items.indexOf(i)}`; return `<figure><div${at(ctx, q + '.image', 'img')}>${img(i.image, i.imageAlt || i.caption, { sizes: '(max-width: 560px) 50vw, 300px' })}</div>${i.caption ? `<figcaption${at(ctx, q + '.caption', 't')}>${e(i.caption)}</figcaption>` : ''}</figure>`; }).join('')}</div></div></section>` : ''; },
-
-  proof: (d, ctx) => {
-    const certs = d.certs.filter(c => c.image || c.name), clients = d.clients.filter(c => c.image || c.name), quotes = d.quotes.filter(q => q.text);
-    if (!certs.length && !clients.length && !quotes.length) return '';
-    const ix = (list, it, f) => `${f}.${list.indexOf(it)}`;
-    return `<section class="proof" id="proof"><div class="wrap">${head2(d.title, ctx)}
-${certs.length ? `<div class="certs">${certs.map(c => { const q = ix(d.certs, c, 'certs'); return `<figure>${c.image ? `<div${at(ctx, q + '.image', 'img')}>${img(c.image, c.imageAlt || c.name, { sizes: '200px' })}</div>` : ''}${c.name ? `<figcaption${at(ctx, q + '.name', 't')}>${e(c.name)}</figcaption>` : ''}</figure>`; }).join('')}</div>` : ''}
-${clients.length ? `<div class="clients"><h3>Our clients</h3><ul>${clients.map(c => { const q = ix(d.clients, c, 'clients'); return `<li>${c.image ? `<div${at(ctx, q + '.image', 'img')}>${img(c.image, c.imageAlt || c.name, { sizes: '160px' })}</div>` : `<span${at(ctx, q + '.name', 't')}>${e(c.name)}</span>`}</li>`; }).join('')}</ul></div>` : ''}
-${quotes.length ? `<div class="quotes">${quotes.map(x => { const q = ix(d.quotes, x, 'quotes'); return `<blockquote><p${at(ctx, q + '.text', 'm')}>${ml(x.text)}</p>${x.name || x.company ? `<footer>${ctx.edit ? `<span${at(ctx, q + '.name', 't')}>${e(x.name)}</span>` : e(x.name)}${x.company ? `<span${at(ctx, q + '.company', 't')}>${e(x.company)}</span>` : ''}</footer>` : ''}</blockquote>`; }).join('')}</div>` : ''}
-</div></section>`;
-  },
-
-  faq: (d, ctx) => { const items = d.items.filter(i => i.q); return items.length ? `<section class="faq" id="faq"><div class="wrap narrow">${head2(d.title, ctx)}${items.map(i => { const q = `items.${d.items.indexOf(i)}`; return `<details${ctx.edit ? ' open' : ''}><summary>${ctx.edit ? `<span${at(ctx, q + '.q', 't')}>${e(i.q)}</span>` : e(i.q)}</summary><div${at(ctx, q + '.a', 'p')}>${paras(i.a)}</div></details>`; }).join('')}</div></section>` : ''; },
-
-  contact: (d, ctx) => {
-    const c = ctx.page.contact;
-    return `<section class="contact" id="enquiry"><div class="wrap two"><div>${head2(d.title || 'Send us an enquiry', ctx)}${d.text ? `<p${at(ctx, 'text', 'm')}>${ml(d.text)}</p>` : ''}
-<ul class="cdetails">${c.phone ? `<li><span>Phone</span><a href="tel:${e(c.phone)}" data-track="call"${atG(ctx, 'contact.phone', 'f')}>${e(c.phone)}</a></li>` : ''}${ctx.wa ? `<li><span>WhatsApp</span><a href="${e(ctx.wa)}" data-track="wa" target="_blank" rel="noopener"${atG(ctx, c.whatsapp ? 'contact.whatsapp' : 'contact.phone', 'f')}>${e(ctx.waNum)}</a></li>` : ''}
-${c.email ? `<li><span>Email</span><a href="mailto:${e(c.email)}"${atG(ctx, 'contact.email', 'f')}>${e(c.email)}</a></li>` : ''}${c.address ? `<li><span>Address</span><p${atG(ctx, 'contact.address', 'm')}>${ml(c.address)}</p>${c.maps ? ext(c.maps, 'Open in Google Maps →', 'maplink') : ''}</li>` : ''}</ul></div>
-<div class="formbox">${leadForm(ctx, 'form')}</div></div></section>`;
+  about: (d, c, o, bg) => (d.image
+    ? sec('', bg, `<div class="pg-about has-img side-${esc(d.imageSide || 'right')}"><div class="pg-aboutbody">${heading(d, 'About us')}${d.founded ? `<p class="pg-chip">Since ${esc(d.founded)}</p>` : ''}<div class="pg-prose">${paras(d.text)}</div></div><div class="pg-aboutimg">${img(d.image, d.imageAlt || '', { sizes: '(max-width: 800px) 100vw, 520px' })}</div></div>`, 'about')
+    : sec('', bg, `<div class="pg-split2"><div class="pg-splithead">${heading(d, 'About us')}${d.founded ? `<p class="pg-chip">Since ${esc(d.founded)}</p>` : ''}</div><div class="pg-prose">${paras(d.text)}</div></div>`, 'about')),
+  products: (d, c, o, bg) => sec('', bg, `${heading(d, 'Our products')}<div class="pg-grid cols-${esc(d.columns || '3')} shape-${esc(d.shape || 'landscape')}">${d.items.filter(i => i.name).map(i =>
+    `<article class="pg-card">${i.image ? `<div class="pg-cardimg">${img(i.image, i.imageAlt || i.name, { sizes: '(max-width: 600px) 50vw, (max-width: 1000px) 33vw, 360px' })}</div>` : '<div class="pg-cardimg empty" aria-hidden="true"></div>'}
+      <div class="pg-cardbody"><h3>${esc(i.name)}</h3>${i.desc ? `<p>${esc(i.desc).replace(/\n/g, '<br>')}</p>` : ''}${i.price ? `<p class="pg-price">${esc(i.price)}</p>` : ''}
+      <a class="pg-btn sm" ${enq(o, c, i.name)}>${esc(d.button || 'Enquire')}</a></div></article>`).join('')}</div>`, 'products'),
+  why: (d, c, o, bg) => sec('', bg, `${heading(d, 'Why choose us')}<div class="pg-grid cols-3 pg-feats">${d.items.filter(i => i.title).map((i, n) =>
+    `<div class="pg-why"><span class="pg-ico${d.style === 'ticks' ? ' tick' : ''}" aria-hidden="true">${d.style === 'ticks' ? '' : n + 1}</span><h3>${esc(i.title)}</h3>${i.text ? `<p>${esc(i.text)}</p>` : ''}</div>`).join('')}</div>`, 'why'),
+  numbers: (d, c, o, bg) => sec('is-stats', bg, `<div class="pg-stats">${d.items.filter(i => i.number).map(i => `<div><b>${esc(i.number)}</b><span>${esc(i.label)}</span></div>`).join('')}</div>`),
+  gallery: (d, c, o, bg) => sec('', bg, `${heading(d, 'Gallery')}<div class="pg-gal cols-${esc(d.columns || '3')}">${d.items.filter(i => i.src).map(i => `<figure>${img(i.src, i.alt, { sizes: '(max-width: 600px) 50vw, 360px' })}</figure>`).join('')}</div>`, 'gallery'),
+  proof: (d, c, o, bg) => sec('', bg, `${heading(d, 'Trusted by')}<div class="pg-logos">${d.items.filter(i => i.src || i.name).map(i => `<figure>${i.src ? img(i.src, i.alt || i.name, { sizes: '160px' }) : ''}${i.name ? `<figcaption>${esc(i.name)}</figcaption>` : ''}</figure>`).join('')}</div>`),
+  testimonials: (d, c, o, bg) => sec('', bg, `${heading(d, 'What buyers say')}<div class="pg-grid cols-3">${d.items.filter(i => i.quote).map(i =>
+    `<blockquote class="pg-quote"><p>${esc(i.quote).replace(/\n/g, '<br>')}</p>${i.name ? `<footer><span class="pg-avatar" aria-hidden="true">${esc(initials(i.name))}</span><span><b>${esc(i.name)}</b>${i.role ? `<small>${esc(i.role)}</small>` : ''}</span></footer>` : ''}</blockquote>`).join('')}</div>`),
+  faq: (d, c, o, bg) => sec('', bg, `<div class="pg-split2"><div class="pg-splithead">${heading(d, 'Questions buyers ask')}</div><div class="pg-faq">${d.items.filter(i => i.q).map(i => `<details><summary>${esc(i.q)}</summary><div class="pg-ans">${paras(i.a)}</div></details>`).join('')}</div></div>`, 'faq'),
+  text: (d, c, o, bg) => sec('', bg, d.title || d.eyebrow || d.intro ? `<div class="pg-split2"><div class="pg-splithead">${heading(d)}</div><div class="pg-prose">${paras(d.text)}</div></div>` : `<div class="pg-prose">${paras(d.text)}</div>`),
+  contact: (d, c, o, bg) => {
+    const p = c.profile;
+    const lines = [p.phone && `<li><span>Call us</span><a href="tel:${esc(p.phone)}" data-track="call">${esc(p.phone)}</a></li>`,
+      p.whatsapp && `<li><span>WhatsApp</span><a href="${esc(waUrl(p))}" target="_blank" rel="noopener" data-track="whatsapp">${esc(p.whatsapp)}</a></li>`,
+      p.email && `<li><span>Email</span><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></li>`,
+      (p.address || p.city) && `<li><span>Address</span><address>${esc([p.address, [p.city, [p.state, p.pincode].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', '))}</address></li>`].filter(Boolean);
+    return sec('', bg, `${heading({ title: d.title, intro: d.text }, 'Send us your enquiry')}<div class="pg-contactgrid"><div class="pg-infocard"><ul class="pg-lines">${lines.join('')}</ul>${p.mapUrl ? `<a class="pg-btn ghost sm" href="${esc(p.mapUrl)}" target="_blank" rel="noopener">Get directions</a>` : ''}</div>
+      <div class="pg-forms"><form class="pg-form" method="post" action="/manufacturers/${esc(c.slug)}/enquire" data-enquiry><fieldset${o.preview ? ' disabled' : ''}>
+        <input type="hidden" name="_ft" value="${esc(o.formToken || '')}"><div class="hp" aria-hidden="true"><label>Leave empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <div class="pg-row"><label>Your name<input name="name" required maxlength="80" autocomplete="name"></label>
+        <label>Phone number<input name="phone" type="tel" required maxlength="20" autocomplete="tel"></label></div>
+        <label>Email (optional)<input name="email" type="email" maxlength="190" autocomplete="email"></label>
+        <label>Product (optional)<input name="product" maxlength="120" id="enq-product"></label>
+        <label>Message<textarea name="message" rows="3" maxlength="1000"></textarea></label>
+        <button class="pg-btn" type="submit">${esc(d.button || 'Send enquiry')}</button>${o.preview ? '<p class="pg-note">Preview. The form works on the live page.</p>' : ''}</fieldset></form>
+</div></div>`, 'contact');
   },
 };
 
-function leadForm(ctx, kind) {
-  const id = kind === 'form' ? 'lf' : 'ef';
-  return `<form class="leadform" method="post" action="${pageUrl(ctx.company.slug)}enquiry" data-leadform novalidate>
-<input type="hidden" name="kind" value="${kind}"><input type="hidden" name="product_id" value=""><input type="hidden" name="src" value=""><input type="hidden" name="_ts" value="">
-${kind === 'enquire' ? '<p class="for" data-for hidden></p>' : ''}
-<label for="${id}-name">Your name *</label><input id="${id}-name" name="name" autocomplete="name" maxlength="80" required>
-<label for="${id}-phone">Mobile number *</label><input id="${id}-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required placeholder="98765 43210">
-<label for="${id}-email">Email (optional)</label><input id="${id}-email" name="email" type="email" autocomplete="email" maxlength="120">
-<label for="${id}-msg">What do you need?</label><textarea id="${id}-msg" name="message" rows="3" maxlength="1000" placeholder="Product, quantity, city…"></textarea>
-<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-<p class="msg" role="alert" hidden></p>${ctx.edit ? '<button class="btn" type="button" disabled>Send enquiry</button><p class="fine">Enquiries work on your live page.</p>' : '<button class="btn" type="submit">Send enquiry</button>'}
-<p class="fine">Your details go to ${e(ctx.company.name)} so they can contact you. <a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
-${ctx.edit ? '' : '<noscript><p class="msg">Please call or WhatsApp us: the form needs JavaScript.</p></noscript>'}</form>
-<div class="done" hidden><div class="tick" aria-hidden="true">✓</div><h3>Thank you!</h3><p>${e(ctx.company.name)} has your enquiry and will contact you soon.</p></div>`;
+const DOC_ICON = '<svg class="pg-ic" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>';
+/** The brochure download: a section of its own, the last one before the footer. The company's heading and text are optional. */
+function brochureSection(c, o, d, bg) {
+  const form = `<form class="pg-form" method="post" action="/manufacturers/${esc(c.slug)}/brochure" data-brochure><fieldset${o.preview ? ' disabled' : ''}>
+<input type="hidden" name="_ft" value="${esc(o.formToken || '')}"><div class="hp" aria-hidden="true"><label>Leave empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<h3>Get the PDF now</h3><p class="pg-note">Tell us who you are. The PDF downloads at once.</p>
+<div class="pg-row"><label>Your name<input name="name" required maxlength="80" autocomplete="name"></label><label>Phone number<input name="phone" type="tel" required maxlength="20" autocomplete="tel"></label></div>
+<button class="pg-btn" type="submit">${ic('down')}Download brochure (PDF)</button>${o.preview ? '<p class="pg-note">Preview. The form works on the live page.</p>' : ''}</fieldset></form>`;
+  return `<section class="pg-sec pg-brochure-sec bg-${bg}" id="brochure"><div class="pg-wrap"><div class="pg-brochure-box"><div class="pg-brochure-copy"><span class="pg-brochure-ico">${DOC_ICON}</span><p class="pg-eyebrow">Free download</p>
+<h2>${esc(d.brochureTitle || 'Download our brochure')}</h2><p class="pg-brochure-text">${esc(d.brochureText || 'Our products and contact details in one PDF. Keep it, or share it with your team.')}</p>
+<ul class="pg-brochure-points"><li>Product list with details</li><li>Our contact details</li><li>A QR code to this page</li></ul></div>${form}</div></div></section>`;
 }
 
-function brochureDialog(ctx) {
-  return `<dialog class="dlg" id="brochureDlg" aria-labelledby="bdTitle"><button class="x" type="button" data-close aria-label="Close">×</button><h2 id="bdTitle">Download the brochure</h2>
-<p>Share your number and the brochure opens at once. ${e(ctx.company.name)} may contact you about it.</p>
-<form class="leadform" method="post" action="${pageUrl(ctx.company.slug)}brochure" data-brochureform novalidate><input type="hidden" name="src" value=""><input type="hidden" name="_ts" value="">
-<label for="bd-name">Your name *</label><input id="bd-name" name="name" autocomplete="name" maxlength="80" required>
-<label for="bd-phone">Mobile number *</label><input id="bd-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required>
-<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="msg" role="alert" hidden></p>
-<button class="btn" type="submit">Open the brochure</button><p class="fine"><a href="/privacy.html" target="_blank" rel="noopener">Privacy</a></p></form></dialog>`;
+const SOCIALS = [['linkedin', 'LinkedIn'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['youtube', 'YouTube']];
+const LINKS = [['about', 'About'], ['products', 'Products'], ['why', 'Why us'], ['gallery', 'Gallery'], ['faq', 'FAQ'], ['contact', 'Contact']];
+
+/** Which background each section gets. "Automatic" alternates white and light down the page; the numbers strip is dark. */
+function backgrounds(sections) {
+  let n = 0;
+  return sections.map(s => {
+    if (s.type === 'hero') return 'white';
+    if (s.bg && s.bg !== 'auto') { n++; return s.bg; }
+    if (s.type === 'numbers') return 'dark';
+    return n++ % 2 === 0 ? 'white' : 'light';
+  });
 }
 
-// ---------------------------------------------------------------- full page
-export function renderPage({ company, page, preview = false, ogUrl = '', nonce = '' }) {
-  const c = page.contact, url = SITE_URL + pageUrl(company.slug);
-  const waNum = c.whatsapp || c.phone;
-  const ctx = { company, page, edit: preview, waNum, wa: waNum ? waLink(waNum, `Hi ${company.name}, I found you on Maalbecho and want to know more.`) : '', brochure: products(page).length > 0 };
-  const hero = section(page, 'hero');
-  const line = hero?.on ? hero.data.text : '';
-  const title = page.seo.title || `${company.name}${c.city ? `, ${c.city}` : ''}`;
-  const desc = trim(page.seo.description || line || `${company.name}: products, prices and enquiries${c.city ? ` from ${c.city}` : ''}.`, 160);
-  const ac = accentOf(page.look), accent = ac.hex;
-  const acClass = `accent-${e(page.look.accent)}${ac.dark ? ' accent-dark' : ''}`, acStyle = ac.custom ? ` style="--accent:${ac.hex};--on-accent:${ac.on}"` : '';
-  const og = ogUrl || `${SITE_URL}/assets/generated/og-default.png`;
-  const logo = page.brand.logo ? img(page.brand.logo, `${company.name} logo`, { sizes: '64px', cls: 'logo-img', eager: true }) : '';
-  const secHtml = s => (preview ? R[s.type](s.data, { ...ctx, p: `sections.${page.sections.indexOf(s)}.data` }).replace(/^<section /, `<section data-sec="${s.type}" `) : R[s.type](s.data, ctx));
-  const body = page.sections.filter(s => s.on).map(secHtml).join('\n');
-  const prods = products(page);
-  const ld = [{ '@context': 'https://schema.org', '@type': 'Organization', name: company.name, url, description: desc,
-    logo: page.brand.logo ? SITE_URL + page.brand.logo : undefined, telephone: c.phone || undefined, email: c.email || undefined,
-    address: c.address || c.city ? { '@type': 'PostalAddress', streetAddress: c.address || undefined, addressLocality: c.city || undefined, addressCountry: 'IN' } : undefined,
-    sameAs: SOCIAL.map(s => c[s[0]]).filter(Boolean),
-    makesOffer: prods.slice(0, 30).map(p => ({ '@type': 'Offer', itemOffered: { '@type': 'Product', name: p.name, description: p.details || undefined, image: p.image ? SITE_URL + p.image : undefined } })) }];
-  const lang = page.look.lang === 'other' ? 'en' : page.look.lang;
-  const socials = SOCIAL.filter(s => c[s[0]]).map(s => ext(c[s[0]], s[1])).join('');
+/** doc: a clean doc (see sections.mjs). company: { slug }.
+ *  opts: { preview, banner (html shown above the page), formToken, brochure, canonical, head, scripts } -> full HTML. */
+export function renderPage(doc, company, opts = {}) {
+  const p = doc.profile, c = { profile: p, slug: company.slug };
+  const sections = doc.sections.filter(s => !s.hidden && SECTION[s.type]);
+  const bgs = backgrounds(sections);
+  const hasContact = sections.some(s => s.type === 'contact');
+  const ctx = { ...opts, hasContact };
+  const body = sections.map((s, i) => SECTION[s.type](s.data, c, ctx, bgs[i])).filter(Boolean).join('\n');
+  const contactSection = sections.find(s => s.type === 'contact');
+  const brochureHtml = opts.brochure && contactSection ? brochureSection(c, opts, contactSection.data, bgs.at(-1) === 'white' ? 'light' : 'white') : '';
+  const title = doc.seo.title || p.name, desc = doc.seo.description || p.tagline || p.name;
+  const has = t => sections.some(s => s.type === t);
+  const links = LINKS.filter(([t]) => has(t));
+  const social = SOCIALS.filter(([k]) => p.socials[k]).map(([k, l]) => `<a href="${esc(p.socials[k])}" target="_blank" rel="noopener noreferrer">${l}</a>`).join('');
+  const url = opts.canonical || `${SITE_URL}/manufacturers/${company.slug}/`;
+  const sticky = [p.phone && `<a class="call" href="tel:${esc(p.phone)}" data-track="call">${ic('phone')}<span>Call</span></a>`, p.whatsapp && `<a class="wa" href="${esc(waUrl(p))}" target="_blank" rel="noopener" data-track="whatsapp">${ic('wa')}<span>WhatsApp</span></a>`,
+    hasContact && `<a class="main" ${enq(ctx, c)}>${ic('chat')}<span>Enquire</span></a>`].filter(Boolean).join('');
+  // round buttons at the bottom right: chat on WhatsApp (computers; phones have it in the bar) and back to top
+  const floats = `<div class="pg-float">${p.whatsapp ? `<a class="pg-fab wa" href="${esc(waUrl(p))}" target="_blank" rel="noopener" aria-label="Chat on WhatsApp" title="Chat on WhatsApp" data-track="whatsapp">${ic('wa', 30)}</a>` : ''}<a class="pg-fab top" href="#top" aria-label="Back to top" title="Back to top"><svg class="pg-ring" viewBox="0 0 48 48" aria-hidden="true"><circle class="trk" cx="24" cy="24" r="21"/><circle class="bar" cx="24" cy="24" r="21"/></svg><span class="pg-pct" aria-hidden="true">0%</span><span class="pg-uparrow" aria-hidden="true">${ic('up', 20)}</span></a></div>`;
+  // the enquiry pop-up (live page only: the editor preview cannot send)
+  const contactSec = sections.find(s => s.type === 'contact');
+  const modal = contactSec && !opts.preview ? `<dialog class="pg-modal" id="pgenq" aria-labelledby="pgenq-title"><div class="pg-modalbox"><button type="button" class="pg-modalx" data-close aria-label="Close">${ic('x', 20)}</button>
+<h2 id="pgenq-title">Send your enquiry</h2><p class="pg-note">${esc(contactSec.data.text || 'Tell us what you need. We will call you back.')}</p>
+<form class="pg-form" method="post" action="/manufacturers/${esc(company.slug)}/enquire" data-enquiry>
+<input type="hidden" name="_ft" value="${esc(opts.formToken || '')}"><div class="hp" aria-hidden="true"><label>Leave empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<div class="pg-row"><label>Your name<input name="name" required maxlength="80" autocomplete="name"></label><label>Phone number<input name="phone" type="tel" required maxlength="20" autocomplete="tel"></label></div>
+<label>Email (optional)<input name="email" type="email" maxlength="190" autocomplete="email"></label>
+<label>Product (optional)<input name="product" maxlength="120" id="enq-product-m"></label>
+<label>Message<textarea name="message" rows="3" maxlength="1000"></textarea></label>
+<button class="pg-btn" type="submit">${esc(contactSec.data.button || 'Send enquiry')}</button></form></div></dialog>` : '';
+  const contactLines = [p.phone && `<li><a href="tel:${esc(p.phone)}">${esc(p.phone)}</a></li>`, p.email && `<li><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></li>`,
+    (p.address || p.city) && `<li>${esc([p.address, [p.city, [p.state, p.pincode].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', '))}</li>`].filter(Boolean).join('');
   return `<!DOCTYPE html>
-<html lang="${e(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${e(title)}</title><meta name="description" content="${e(desc)}">
-${preview ? '<meta name="robots" content="noindex,nofollow">' : `<link rel="canonical" href="${e(url)}">`}
-<meta property="og:type" content="website"><meta property="og:site_name" content="${e(company.name)}"><meta property="og:title" content="${e(title)}"><meta property="og:description" content="${e(desc)}"><meta property="og:url" content="${e(url)}"><meta property="og:image" content="${e(og)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${e(title)}"><meta name="twitter:description" content="${e(desc)}"><meta name="twitter:image" content="${e(og)}">
-<meta name="theme-color" content="${accent}"><link rel="icon" type="image/svg+xml" href="/lp/favicon.svg">
-${fontsLink(page)}<link rel="stylesheet" href="${A('page.css')}">${preview && nonce ? `<link rel="stylesheet" href="${A('preview.css')}">` : ''}
-<script type="application/ld+json">${json(ld)}</script>
-</head><body class="look-${e(page.look.theme)} ${acClass}${preview ? ' is-preview' : ''}"${acStyle} data-slug="${e(company.slug)}"${GTM_ID && !preview ? ` data-gtm="${GTM_ID}"` : ''}>
-${preview ? '<div class="pv-bar">PREVIEW of your draft. Buyers do not see this until you press Deploy. Click any text or picture to change it.</div>' : ''}
-<header class="top"><div class="wrap top-in"><a class="brand" href="#top"${preview ? ' data-ed="brand.logo" data-edk="img"' : ''}>${logo}<span>${e(company.name)}</span></a>
-<nav class="top-btns">${c.phone ? `<a class="btn ghost sm" href="tel:${e(c.phone)}" data-track="call">Call</a>` : ''}${ctx.wa ? `<a class="btn sm wa" href="${e(ctx.wa)}" data-track="wa" target="_blank" rel="noopener">WhatsApp</a>` : ''}</nav></div></header>
-<main id="main">${body || `<section class="hero"><div class="wrap"><h1>${e(company.name)}</h1></div></section>`}</main>
-<footer class="foot"><div class="wrap foot-in"><div><b>${e(company.name)}</b>${c.address ? `<p>${ml(c.address)}</p>` : c.city ? `<p>${e(c.city)}</p>` : ''}${socials ? `<p class="socials">${socials}</p>` : ''}</div>
-<div class="made"><a href="${BASE}/?ref=${e(company.slug)}">Made with <b>maalbecho<span>.</span></b></a><a class="report" href="${pageUrl(company.slug)}report">Report this page</a></div></div></footer>
-<div class="sticky" aria-label="Contact">${c.phone ? `<a href="tel:${e(c.phone)}" data-track="call">Call</a>` : ''}${ctx.wa ? `<a class="wa" href="${e(ctx.wa)}" data-track="wa" target="_blank" rel="noopener">WhatsApp</a>` : ''}<a class="enq" href="#enquiry" data-enquire="">Enquire</a></div>
-<dialog class="dlg" id="enquireDlg" aria-labelledby="edTitle"><button class="x" type="button" data-close aria-label="Close">×</button><h2 id="edTitle">Send an enquiry</h2>${leadForm(ctx, 'enquire')}</dialog>
-${ctx.brochure ? brochureDialog(ctx) : ''}
-${preview ? (nonce ? `<script nonce="${e(nonce)}" src="${A('preview.js')}" defer></script>` : '') : `<script src="${A('page.js')}" defer></script>`}
-</body></html>`;
+<html lang="${doc.lang === 'other' ? 'en' : esc(doc.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="${esc(doc.accent)}">
+<title>${esc(title)}</title><meta name="description" content="${esc(desc)}">${opts.preview ? '<meta name="robots" content="noindex,nofollow">' : `<link rel="canonical" href="${esc(url)}"><meta name="robots" content="${doc.seo.index === 'no' ? 'noindex,follow' : 'index,follow,max-image-preview:large,max-snippet:-1'}">`}
+${opts.head || ''}<link rel="stylesheet" href="/manufacturers/assets/page.css?v=${cssVersion()}"></head>
+<body class="t-${esc(doc.template)}"${opts.preview ? '' : ` data-slug="${esc(company.slug)}"`} style="${accentVars(doc.accent)}">${opts.banner || ''}
+${links.length ? '<input type="checkbox" id="pgnav" class="pg-navt" aria-hidden="true" tabindex="-1">' : ''}
+<header class="pg-head"><div class="pg-wrap pg-headrow"><a class="pg-brand" href="#top">${p.logo ? img(p.logo, p.name, { sizes: '140px', eager: true, cls: 'pg-logo' }) : ''}<span>${esc(p.name)}</span></a>
+<nav class="pg-nav" aria-label="Page">${links.slice(0, 4).map(([t, l]) => `<a href="#${t}">${l}</a>`).join('')}</nav>
+<div class="pg-headcta">${p.phone ? `<a class="pg-btn ghost sm" href="tel:${esc(p.phone)}" data-track="call">${ic('phone', 16)}Call</a>` : ''}${hasContact ? `<a class="pg-btn sm" ${enq(ctx, c)}>Enquire</a>` : ''}</div>
+${links.length ? `<label for="pgnav" class="pg-menubtn" role="button" tabindex="0" aria-label="Open menu" aria-controls="pgdrawer" aria-expanded="false"><span class="pg-burger" aria-hidden="true"></span></label>` : ''}</div></header>
+${links.length ? `<label for="pgnav" class="pg-scrim"></label>
+<aside class="pg-drawer" id="pgdrawer" aria-label="Menu"><div class="pg-drawerhead"><b>${esc(p.name)}</b><label for="pgnav" class="pg-close" role="button" tabindex="0" aria-label="Close menu"><span aria-hidden="true"></span></label></div>
+<nav class="pg-drawernav" aria-label="Menu">${links.map(([t, l]) => `<a href="#${t}">${l}</a>`).join('')}</nav>
+<div class="pg-drawercta">${p.whatsapp ? `<a class="pg-btn wa" href="${esc(waUrl(p))}" target="_blank" rel="noopener" data-track="whatsapp">${ic('wa')}WhatsApp us</a>` : ''}${p.phone ? `<a class="pg-btn ghost" href="tel:${esc(p.phone)}" data-track="call">${ic('phone')}Call us</a>` : ''}${hasContact ? `<a class="pg-btn" ${enq(ctx, c)}>${ic('chat')}Enquire now</a>` : ''}</div></aside>` : ''}
+<main id="top">
+${body || '<section class="pg-sec bg-white"><div class="pg-wrap"><p class="pg-note">Nothing to show yet. Turn on a section in the editor.</p></div></section>'}
+${brochureHtml}
+</main>
+<footer class="pg-foot"><div class="pg-wrap"><div class="pg-footgrid">
+<div class="pg-footbrand"><b>${esc(p.name)}</b>${p.tagline ? `<p>${esc(p.tagline)}</p>` : ''}${p.website ? `<p><a href="${esc(p.website)}" target="_blank" rel="noopener">${esc(p.website.replace(/^https:\/\//, ''))}</a></p>` : ''}</div>
+${links.length ? `<div><h4>Quick links</h4><ul>${links.map(([t, l]) => `<li><a href="#${t}">${l}</a></li>`).join('')}</ul></div>` : ''}
+${contactLines || social ? `<div><h4>Get in touch</h4><ul>${contactLines}</ul>${social ? `<p class="pg-social">${social}</p>` : ''}</div>` : ''}</div>
+<div class="pg-footbar"><span>&copy; ${new Date().getFullYear()} ${esc(p.name)}</span><span>Made with <a href="${SITE_URL}/tools/?utm_source=company-page&amp;utm_medium=footer&amp;utm_campaign=${esc(company.slug)}" rel="noopener">maalbecho.</a>${opts.preview ? '' : ` <a class="pg-report" href="/manufacturers/${esc(company.slug)}/report" rel="nofollow">Report this page</a>`}</span></div></div></footer>
+${sticky ? `<div class="pg-sticky">${sticky}</div>` : ''}${floats}${modal}${opts.scripts || ''}</body></html>`;
 }
 
-// ---------------------------------------------------------------- brochure (print to PDF)
-export function renderBrochure({ company, page }) {
-  const c = page.contact, prods = products(page), why = section(page, 'why'), about = section(page, 'about'), hero = section(page, 'hero');
-  return `<!DOCTYPE html><html lang="${e(page.look.lang === 'other' ? 'en' : page.look.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${e(company.name)}: product brochure</title><meta name="robots" content="noindex">${fontsLink(page)}<link rel="stylesheet" href="${A('page.css')}"></head>
-<body class="brochure look-${e(page.look.theme)} accent-${e(page.look.accent)}${accentOf(page.look).dark ? ' accent-dark' : ''}"${accentOf(page.look).custom ? ` style="--accent:${accentOf(page.look).hex};--on-accent:${accentOf(page.look).on}"` : ''}><div class="bro-bar"><button type="button" class="btn" data-print>Save as PDF / Print</button><a class="btn ghost" href="${pageUrl(company.slug)}">Back to the page</a><span>Tip: choose “Save as PDF” in the print window.</span></div>
-<div class="bro"><header class="bro-head">${page.brand.logo ? img(page.brand.logo, '', { sizes: '120px', eager: true }) : ''}<div><h1>${e(company.name)}</h1>${hero?.data.text ? `<p>${ml(hero.data.text)}</p>` : ''}</div></header>
-${about?.on && about.data.text ? `<section><h2>${e(about.data.title || 'About us')}</h2>${paras(about.data.text)}</section>` : ''}
-${prods.length ? `<section><h2>Products</h2><div class="bro-grid">${prods.map(p => `<div class="bro-card">${p.image ? img(p.image, p.imageAlt || p.name, { sizes: '300px', eager: true }) : ''}<h3>${e(p.name)}</h3>${p.details ? `<p>${ml(p.details)}</p>` : ''}${p.price ? `<p class="price">${e(p.price)}</p>` : ''}</div>`).join('')}</div></section>` : ''}
-${why?.on && why.data.items.length ? `<section><h2>${e(why.data.title || 'Why choose us')}</h2><ul>${why.data.items.filter(i => i.title).map(i => `<li><b>${e(i.title)}</b>${i.text ? `: ${e(i.text)}` : ''}</li>`).join('')}</ul></section>` : ''}
-<footer class="bro-foot"><b>Contact</b> ${[c.phone, c.email, c.address].filter(Boolean).map(e).join(' · ')}<br>${e(SITE_URL + pageUrl(company.slug))}</footer></div>
-<script src="${A('page.js')}" defer></script></body></html>`;
-}
-
-// ---------------------------------------------------------------- small public pages
-const simple = (title, inner, robots = 'noindex') => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(title)}</title><meta name="robots" content="${robots}">
-${fontsLink({})}<link rel="stylesheet" href="${A('page.css')}"></head><body class="look-clean accent-orange simple"><main class="wrap narrow">${inner}
-<p class="made"><a href="${BASE}/">Made with <b>maalbecho<span>.</span></b></a></p></main></body></html>`;
-
-export const notFoundPage = () => simple('Page not found', '<h1>We could not find this page.</h1><p>The address may be wrong, or the company has taken the page down.</p><p><a class="btn" href="/">Go to Maalbecho</a></p>');
-export const stoppedPage = () => simple('Page not available', '<h1>This page is not available.</h1><p>The Maalbecho team has switched this page off.</p><p><a class="btn" href="/">Go to Maalbecho</a></p>');
-export const reportPage = ({ company, sent, error, token }) => simple(`Report ${company.name}`, sent
-  ? '<h1>Thank you.</h1><p>The Maalbecho team will look at this page soon.</p>'
-  : `<h1>Report this page</h1><p>Tell us what is wrong with the page of <b>${e(company.name)}</b>. The Maalbecho team checks every report.</p>${error ? `<p class="msg err">${e(error)}</p>` : ''}
-<form class="leadform" method="post" action="${pageUrl(company.slug)}report"><input type="hidden" name="_ft" value="${e(token)}">
-<label for="r-reason">What is wrong? *</label><select id="r-reason" name="reason" required><option value="">Choose one</option><option>Fake company or scam</option><option>Uses another brand's name or logo</option><option>Wrong or misleading information</option><option>Offensive content</option><option>Other</option></select>
-<label for="r-msg">Details</label><textarea id="r-msg" name="message" rows="4" maxlength="1500"></textarea>
-<label for="r-email">Your email (optional, if we may contact you)</label><input id="r-email" name="email" type="email" maxlength="120">
-<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="btn" type="submit">Send report</button></form>`);
-
-export function sitemapXml(rows) {
-  const x = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${rows.map(r => `<url><loc>${x(SITE_URL + pageUrl(r.slug))}</loc>${r.deployed_at ? `<lastmod>${r.deployed_at.slice(0, 10)}</lastmod>` : ''}<priority>0.6</priority></url>`).join('\n')}
-</urlset>
-`;
-}
+export const sectionLabel = type => TYPE[type]?.label || type;

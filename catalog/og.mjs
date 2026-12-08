@@ -1,61 +1,54 @@
-// Share image (1200x630) for each live page: company name, city and logo on a brand card.
-// Built with sharp from SVG (same technique as defaultOg in build/build.mjs) and cached on disk per deploy.
+// The picture shown when a company page link is shared on WhatsApp, LinkedIn, Facebook or X (1200 x 630).
+// 1. the top banner photo, when it was uploaded here (the uploader already made a 1200x630 copy)
+// 2. otherwise a card with the company name and one line, drawn here
+// 3. otherwise the general Maalbecho picture (for example when the name is not in Latin letters: the server may not have a font for it)
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import sharp from 'sharp';
-import { CACHE_DIR } from './config.mjs';
-import { fileFor } from './images.mjs';
-import { accentOf } from './lib/sections.mjs';
+import { UPLOAD_DIR, SITE_URL } from './config.mjs';
 
-const x = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const UP = /^(\/uploads\/tools\/(\d+)\/[a-f0-9]{12})-\d+\.webp$/;
+const LATIN = /^[\x20-\x7E -ɏ‘-”–—₹]*$/;
+const x = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export const DEFAULT_OG = `${SITE_URL}/assets/generated/og-default.png`;
 
-// Split a name into at most 3 lines of about `n` characters (works for any script: splits on spaces).
-function wrap(text, n) {
-  const words = String(text).split(/\s+/).filter(Boolean), lines = [];
-  let cur = '';
-  for (const w of words) {
-    if ((cur + ' ' + w).trim().length > n && cur) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim();
+export function wrapLines(text, maxChars, maxLines) {
+  const lines = []; let cur = '';
+  for (const w of String(text).split(/\s+/).filter(Boolean)) {
+    if ((cur + ' ' + w).trim().length > maxChars && cur) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim();
   }
   if (cur) lines.push(cur);
-  if (lines.length > 3) { lines.length = 3; lines[2] = lines[2].slice(0, n - 1) + '…'; }
-  return lines.map(l => (l.length > n + 6 ? l.slice(0, n + 5) + '…' : l));
+  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = lines[maxLines - 1].replace(/\s*\S{0,3}$/, '') + '…'; }
+  return lines;
 }
 
-// One build per card at a time: Deploy starts it in the background and the first share request may ask at the same moment.
-const building = new Map();
-export function ogImage(o) {
-  const file = path.join(CACHE_DIR, `og-${Number(o.companyId)}-${Number(o.rev)}.png`);
-  if (fs.existsSync(file)) return Promise.resolve(file);
-  if (!building.has(file)) building.set(file, build(o, file).finally(() => building.delete(file)));
-  return building.get(file);
+function cardSvg(name, tagline, accent) {
+  const title = wrapLines(name, 22, 3), sub = wrapLines(tagline, 46, 2);
+  const size = title.length > 2 ? 64 : title.length > 1 ? 78 : 92;
+  const y0 = 250 - (title.length - 1) * size * 0.55;
+  const t = title.map((l, i) => `<text x="90" y="${y0 + i * size * 1.1}" font-family="Arial, Helvetica, sans-serif" font-size="${size}" font-weight="700" fill="#ffffff">${x(l)}</text>`).join('');
+  const sy = y0 + title.length * size * 1.1 + 10;
+  const s = sub.map((l, i) => `<text x="94" y="${sy + i * 44}" font-family="Arial, Helvetica, sans-serif" font-size="34" fill="#b9c9d4">${x(l)}</text>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><rect width="1200" height="630" fill="#12283d"/>
+<circle cx="1090" cy="70" r="250" fill="none" stroke="#ffffff14" stroke-width="2"/><rect x="0" y="0" width="14" height="630" fill="${x(accent)}"/>${t}${s}
+<rect x="94" y="${sy + sub.length * 44 + 20}" width="110" height="6" fill="${x(accent)}"/>
+<text x="90" y="585" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700" fill="#ffffff">maalbecho<tspan fill="${x(accent)}">.</tspan></text></svg>`;
 }
 
-async function build({ companyId, name, line, city, logo, accent }, file) {
-  fs.mkdirSync(CACHE_DIR, { recursive: true });
-  const color = accentOf(typeof accent === 'object' ? accent : { accent }).hex;
-  const logoFile = fileFor(logo);
-  const hasLogo = !!(logoFile && fs.existsSync(logoFile));
-  const left = hasLogo ? 380 : 80;
-  const nameLines = wrap(name, hasLogo ? 22 : 28);
-  const size = nameLines.length > 2 ? 58 : 68;
-  const font = `'Archivo','Noto Sans','Noto Sans Devanagari','Noto Sans Gujarati','Noto Sans Tamil','Noto Sans Telugu','Noto Sans Kannada','Noto Sans Malayalam','Noto Sans Bengali','Noto Sans Gurmukhi',Arial,sans-serif`;
-  const lineSvg = wrap(line || '', 46).slice(0, 2).map((l, i) => `<text x="${left}" y="${200 + nameLines.length * (size + 8) + 30 + i * 40}" font-size="30" fill="#dce3e8" font-family="${font}">${x(l)}</text>`).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
-<rect width="1200" height="630" fill="#12283d"/><rect x="0" y="0" width="1200" height="14" fill="${color}"/>
-<circle cx="1120" cy="80" r="220" fill="none" stroke="#24405a" stroke-width="2"/><circle cx="1120" cy="80" r="150" fill="none" stroke="#24405a" stroke-width="2"/>
-${hasLogo ? '<rect x="80" y="170" width="250" height="250" rx="24" fill="#ffffff"/>' : ''}
-${nameLines.map((l, i) => `<text x="${left}" y="${200 + i * (size + 8)}" font-size="${size}" font-weight="800" fill="#ffffff" font-family="${font}" dominant-baseline="hanging">${x(l)}</text>`).join('')}
-${lineSvg}
-${city ? `<text x="${left}" y="520" font-size="30" fill="${color}" font-weight="700" font-family="${font}">${x(city)}</text>` : ''}
-<text x="80" y="585" font-size="26" fill="#9fb0bf" font-family="Arial,sans-serif">maalbecho.com/manufacturers</text>
-<text x="1120" y="585" font-size="30" font-weight="800" fill="#ffffff" text-anchor="end" font-family="Arial,sans-serif">maalbecho<tspan fill="#ed8136">.</tspan></text>
-</svg>`;
-  const layers = [];
-  if (hasLogo) layers.push({ input: await sharp(logoFile).resize(220, 220, { fit: 'contain', background: '#ffffff' }).png().toBuffer(), left: 95, top: 185 });
-  const tmp = `${file}.${process.pid}.tmp`;
-  await sharp(Buffer.from(svg)).composite(layers).png({ compressionLevel: 9 }).toFile(tmp);
-  fs.renameSync(tmp, file);
-  // Old versions of this company's card are no longer needed.
-  for (const f of fs.readdirSync(CACHE_DIR)) if (f.startsWith(`og-${Number(companyId)}-`) && f.endsWith('.png') && f !== path.basename(file)) fs.rmSync(path.join(CACHE_DIR, f), { force: true });
-  return file;
+/** Full https address of the share picture for this page. Creates the card file once (the name changes when the text changes). */
+export async function ogImageFor(doc, company) {
+  const hero = doc.sections.find(s => s.type === 'hero' && !s.hidden)?.data.image || '';
+  for (const src of [doc.seo?.image, hero]) { // 1. the share picture chosen in Search and share, 2. the top banner photo
+    const m = UP.exec(src || '');
+    if (m && m[2] === String(company.id) && fs.existsSync(path.join(UPLOAD_DIR, m[2], `${path.basename(m[1])}-og.jpg`))) return `${SITE_URL}${m[1]}-og.jpg`;
+  }
+  const { name, tagline } = doc.profile;
+  if (!name || !LATIN.test(name + tagline)) return DEFAULT_OG;
+  const id = crypto.createHash('sha1').update([name, tagline, doc.accent].join('|')).digest('hex').slice(0, 10);
+  const dir = path.join(UPLOAD_DIR, String(company.id)), file = path.join(dir, `card-${id}.png`);
+  try {
+    if (!fs.existsSync(file)) { fs.mkdirSync(dir, { recursive: true }); await sharp(Buffer.from(cardSvg(name, tagline, doc.accent))).png().toFile(file); }
+  } catch (e) { console.error('Share card failed:', e.message); return DEFAULT_OG; }
+  return `${SITE_URL}/uploads/tools/${company.id}/card-${id}.png`;
 }

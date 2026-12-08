@@ -1,61 +1,48 @@
-// Catalog image uploads: same checks as the blog (server/images.mjs) but stored per company:
-// data/uploads/c/<companyId>/<hash>-<width>.webp, served by nginx at /uploads/c/<companyId>/...
+// Company photo uploads: checked with sharp (not the file name), EXIF removed, saved as WebP in three sizes.
+// Files: data/uploads/tools/<companyId>/<hash>-<width>.webp  ->  /uploads/tools/<companyId>/<hash>-<width>.webp
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { UPLOAD_DIR } from './config.mjs';
-import { uploads } from './db.mjs';
 
 export const MAX_BYTES = 10 * 1024 * 1024;
-export const QUOTA = { files: 300, bytes: 200 * 1024 * 1024 };
+export const QUOTA_BYTES = 150 * 1024 * 1024; // per company
 const FORMATS = new Set(['jpeg', 'png', 'webp', 'gif']);
 const WIDTHS = [480, 960, 1440];
 
-export const companyDir = companyId => path.join(UPLOAD_DIR, 'c', String(Number(companyId)));
+export function usedBytes(companyId) {
+  const dir = path.join(UPLOAD_DIR, String(companyId));
+  try { return fs.readdirSync(dir).reduce((n, f) => n + fs.statSync(path.join(dir, f)).size, 0); } catch { return 0; }
+}
 
+/** buffer in -> { src, width, height }. Throws an Error with a plain message for the writer. */
 export async function saveUpload(buffer, companyId) {
-  if (!buffer?.length || buffer.length > MAX_BYTES) throw new Error('The picture must be under 10 MB.');
-  const use = uploads.usage(companyId);
-  if (use.files >= QUOTA.files || use.bytes >= QUOTA.bytes) throw new Error('You have used all your picture space. Remove pictures you do not use, or contact Maalbecho.');
+  if (!buffer?.length || buffer.length > MAX_BYTES) throw new Error('The photo must be under 10 MB.');
+  if (usedBytes(companyId) > QUOTA_BYTES) throw new Error('You have used all your photo space. Please delete some photos first.');
   let meta;
-  try { meta = await sharp(buffer, { limitInputPixels: 60e6 }).metadata(); } catch { throw new Error('That file is not a picture we can read.'); }
-  if (!FORMATS.has(meta.format) || !meta.width || !meta.height) throw new Error('Use a JPG, PNG, WebP or GIF picture.');
+  try { meta = await sharp(buffer, { limitInputPixels: 60e6 }).metadata(); } catch { throw new Error('That file is not a valid image.'); }
+  if (meta.format === 'heif') throw new Error('This is an iPhone (HEIC) photo. Please send it to yourself on WhatsApp and save it again, or set your iPhone camera to "Most Compatible", then upload the JPG.');
+  if (!FORMATS.has(meta.format) || !meta.width || !meta.height) throw new Error('Use a JPG, PNG, WebP or GIF photo.');
 
   const hash = crypto.createHash('sha1').update(buffer).digest('hex').slice(0, 12);
-  const dir = companyDir(companyId);
+  const dir = path.join(UPLOAD_DIR, String(companyId));
   fs.mkdirSync(dir, { recursive: true });
-  const prefix = `/uploads/c/${Number(companyId)}/${hash}`;
-  // EXIF orientation applied, then metadata dropped (location data in phone photos never reaches the page).
-  const rotated = sharp(buffer, { limitInputPixels: 60e6 }).rotate();
-  const w0 = meta.orientation >= 5 ? meta.height : meta.width;
-  const widths = [...new Set(WIDTHS.filter(w => w < w0).concat(Math.min(w0, WIDTHS.at(-1))))].sort((a, b) => a - b);
-  let bytes = 0;
-  for (const w of widths) {
-    const f = path.join(dir, `${hash}-${w}.webp`);
-    if (!fs.existsSync(f)) await rotated.clone().resize({ width: w, withoutEnlargement: true }).webp({ quality: 80 }).toFile(f);
-    bytes += fs.statSync(f).size;
-  }
-  uploads.add(companyId, prefix, bytes);
-  const best = widths.find(w => w >= 960) || widths.at(-1);
-  return { src: `${prefix}-${best}.webp` };
-}
-
-// srcset helpers for the public page.
-const variantCache = new Map();
-export function variants(src) {
-  const m = /^(\/uploads\/c\/(\d+)\/([a-f0-9]{12}))-\d+\.webp$/.exec(src || '');
-  if (!m) return [];
-  if (variantCache.has(m[1])) return variantCache.get(m[1]);
-  let out = [];
+  const prefix = `/uploads/tools/${companyId}/${hash}`;
+  const widths = [...new Set(WIDTHS.filter(w => w < meta.width).concat(Math.min(meta.width, WIDTHS.at(-1))))].sort((a, b) => a - b);
+  const base = sharp(buffer, { limitInputPixels: 60e6 }).rotate(); // applies the phone's rotation; output has no metadata
+  const made = [];
   try {
-    out = fs.readdirSync(companyDir(m[2])).map(f => { const x = new RegExp(`^${m[3]}-(\\d+)\\.webp$`).exec(f); return x && { w: +x[1], url: `${m[1]}-${x[1]}.webp` }; })
-      .filter(Boolean).sort((a, b) => a.w - b.w);
-  } catch { /* folder missing */ }
-  variantCache.set(m[1], out);
-  return out;
+    for (const w of widths) {
+      const f = path.join(dir, `${hash}-${w}.webp`);
+      if (!fs.existsSync(f)) { made.push(f); await base.clone().resize({ width: w, withoutEnlargement: true }).webp({ quality: 80 }).toFile(f); }
+    }
+    const og = path.join(dir, `${hash}-og.jpg`); // for the social share card
+    if (!fs.existsSync(og)) { made.push(og); await base.clone().resize(1200, 630, { fit: 'cover', position: 'attention' }).jpeg({ quality: 82 }).toFile(og); }
+  } catch {
+    for (const f of made) fs.rmSync(f, { force: true }); // a broken file must not leave half-made copies behind
+    throw new Error('That file is not a valid photo, or it is damaged. Please try another photo.');
+  }
+  const best = widths.find(w => w >= 960) || widths.at(-1);
+  return { src: `${prefix}-${best}.webp`, width: best, height: Math.round(best * (meta.height / meta.width)) };
 }
-export const clearVariantCache = () => variantCache.clear();
-export const fileFor = src => { const m = /^\/uploads\/c\/(\d+)\/([a-f0-9]{12}-\d+\.webp)$/.exec(src || ''); return m ? path.join(companyDir(m[1]), m[2]) : null; };
-
-export function removeCompanyFiles(companyId) { fs.rmSync(companyDir(companyId), { recursive: true, force: true }); }
