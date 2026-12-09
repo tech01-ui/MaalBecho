@@ -22,6 +22,10 @@ export const MYSQL = {
   password: process.env.MYSQL_PASSWORD || '',
   database: process.env.MYSQL_DATABASE || 'maalbecho_tools',
 };
+// MySQL 8 logs in with caching_sha2_password. After MySQL restarts, the first login needs the server's public key.
+// When MySQL runs on this same machine (local work, and our server), fetching that key is safe: it never crosses a network.
+// For a MySQL on another machine, use TLS instead (or set MYSQL_ALLOW_PUBLIC_KEY=1 if you accept the risk).
+if (['127.0.0.1', 'localhost', '::1'].includes(MYSQL.host) || process.env.MYSQL_ALLOW_PUBLIC_KEY === '1') MYSQL.allowPublicKeyRetrieval = true;
 
 // Email. Without a host the emails are only written to the console and data/outbox.log (fine for local work).
 // Both naming styles work: SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS / SMTP_ENCRYPTION, or MAIL_HOST / MAIL_PORT / MAIL_USERNAME / MAIL_PASSWORD / MAIL_ENCRYPTION.
