@@ -23,14 +23,14 @@ export function catalogHome({ user, csrf }) {
   const feat = (ic, t, p) => `<article class="card"><span class="feat-ico">${icon(ic, 22)}</span><h3>${t}</h3><p class="muted">${p}</p></article>`;
   const body = `<section class="tool-hero"><div class="wrap"><div><div class="eyebrow">Free for manufacturers, distributors and wholesalers</div>
 <h1>Make your catalog page in 5 minutes.</h1>
-<p class="lead">Add your products and details, press Put online, and your company has its own page. Share it on WhatsApp, LinkedIn and Facebook, and buyers can send you enquiries.</p>
+<p class="lead">Add your products and details, press Deploy, and your company has its own page. Share it on WhatsApp, LinkedIn and Facebook, and buyers can send you enquiries.</p>
 <div class="hero-actions"><a class="btn" href="${cta}">${user ? 'Open my page' : 'Make my page, it is free'} →</a><a class="btn secondary" href="#how">See how it works</a></div>
 <p class="micro">Your page: <b>maalbecho.com/manufacturers/your-company/</b></p>
 <ul class="trust"><li>No design skills needed</li><li>Works on every phone</li><li>Any language</li></ul></div>${MOCK}</div></section>
 <section class="section" id="how"><div class="wrap"><div class="section-head"><div class="eyebrow">How it works</div><h2>Three easy steps</h2></div>
 <div class="grid3"><article class="card"><span class="num">1</span><h3>Sign up</h3><p class="muted">Tell us your name, phone and company. It takes one minute.</p></article>
 <article class="card"><span class="num">2</span><h3>Fill in your details</h3><p class="muted">Answer a few easy questions and add your products and photos. Your page is already filled in, so you only change what you want.</p></article>
-<article class="card"><span class="num">3</span><h3>Put online and share</h3><p class="muted">Press one button. Your page is live. Share the link or the QR code and get enquiries.</p></article></div></div></section>
+<article class="card"><span class="num">3</span><h3>Deploy and share</h3><p class="muted">Press one button. Your page is live. Share the link or the QR code and get enquiries.</p></article></div></div></section>
 <section class="section alt"><div class="wrap"><div class="section-head"><div class="eyebrow">What you get</div><h2>Everything a buyer looks for</h2><p class="lead">Every page comes with the things that turn a visitor into an enquiry.</p></div>
 <div class="grid3">${feat('inbox', 'Enquiry form', 'Buyers send their name and phone. You get an email at once and see every enquiry in your dashboard.')}${feat('share', 'Share and QR code', 'Ready buttons for WhatsApp, LinkedIn, Facebook and email, and a QR code for visiting cards and boxes.')}${feat('grid', 'Product cards', 'Show photos, details and prices. Each product has its own Enquire button.')}
 ${feat('edit', 'Your colour, your look', 'Choose your brand colour and a look. Change the top banner, sections and photos any time.')}${feat('user', 'Call and WhatsApp buttons', 'One tap for the buyer. They stay on screen while the buyer scrolls on a phone.')}${feat('home', 'Brochure (PDF)', 'We make a brochure from your page. Buyers give their name and phone, and you get a lead.')}</div></div></section>
@@ -194,13 +194,13 @@ export function editor({ user, csrf, company, doc, check, html, deploy, savedAt 
 <a class="ed-helplink" href="/tools/help#editor" target="_blank" rel="noopener" title="Help guide (opens in a new tab)" aria-label="Help guide (opens in a new tab)">${icon('help', 20)}<span>Help</span></a>
 <a class="btn secondary sm" id="edLive" href="${esc(deploy.url)}" target="_blank" rel="noopener" hidden>View live page ↗</a>
 <form method="post" action="/tools/revert" class="inline" id="edRevert" data-confirm="Throw away your changes and go back to the live version of your page?" hidden>${csrfField(csrf)}<button type="submit" class="linklike danger">Discard changes</button></form>
-<button type="button" class="btn sm" id="edDeploy">Put online</button>${avatarMenu(user, csrf)}</div>
+<button type="button" class="btn sm" id="edDeploy">Deploy</button>${avatarMenu(user, csrf)}</div>
 <div class="ed-tabs" role="tablist"><button type="button" role="tab" data-m="edit" aria-selected="true">Edit</button><button type="button" role="tab" data-m="view" aria-selected="false">Preview</button></div>
 <div class="ed-main"><aside class="ed-panel" id="edPanel" aria-label="Page editor"></aside>
 <div class="ed-view"><div class="ed-frame" id="edFrameWrap"><iframe id="edFrame" title="Preview of your page" sandbox="allow-same-origin"></iframe></div></div></div>
 <div class="ed-todo" id="edTodo" hidden></div>
 <dialog id="edDeployDlg" class="ed-dialog"><div id="edDeployAsk"><h2>Put your page online?</h2><p>Anyone will be able to open it at:</p><p class="addr" id="edDeployUrl"></p>
-<p class="ed-dlg-actions"><button type="button" class="btn" id="edDeployGo">Put online now</button><button type="button" class="btn secondary" id="edDeployNo">Not yet</button></p></div>
+<p class="ed-dlg-actions"><button type="button" class="btn" id="edDeployGo">Deploy now</button><button type="button" class="btn secondary" id="edDeployNo">Not yet</button></p></div>
 <div id="edDeployDone" hidden><h2>Your page is live!</h2><p>Share this link with your buyers:</p><p class="addr" id="edDeployLink"></p>
 <p class="ed-dlg-actions"><a class="btn" id="edDeployOpen" href="#" target="_blank" rel="noopener">Open my page ↗</a><a class="btn secondary" href="/tools/share">Share…</a><button type="button" class="btn secondary" id="edDeployCopy">Copy link</button><button type="button" class="linklike" id="edDeployClose">Close</button></p></div></dialog>
 <dialog id="edAdd" class="ed-dialog"><h2>Add a section</h2><div id="edAddList" class="ed-addlist"></div><p><button type="button" class="linklike" id="edAddClose">Close</button></p></dialog>
@@ -268,14 +268,9 @@ ${rows.map((r, i) => leadDialog({ r, prev: rows[i - 1]?.id, next: rows[i + 1]?.i
 }
 
 // ---------------------------------------------------------------- share
-export function share({ user, csrf, company, url, channels, text, brochure, msg = '', addressError = '', slugValue }) {
-  const live = company.status === 'live';
-  const addressCard = `<div class="card" id="address"><h2>Your page address</h2>${addressError ? flash({ type: 'err', text: addressError }) : ''}
-<form method="post" action="/tools/share/address" class="addr-form">${csrfField(csrf)}<label for="slug">maalbecho.com/manufacturers/</label>
-<div class="addr-row"><input id="slug" name="slug" value="${esc(slugValue ?? company.slug)}" maxlength="70" required autocomplete="off" spellcheck="false"${addressError ? ' aria-invalid="true"' : ''}><button class="btn secondary" type="submit">Save address</button></div></form>
-<p class="micro">Use English letters, numbers and dashes, for example <b>sharma-steel-works</b>. ${live ? 'Your old link keeps working: it sends people to the new address. Your QR code changes, so print the new one.' : 'Choose it now, before you put your page online.'}</p></div>`;
-  if (!live) return layout({ title: 'Share my page', user, csrf, mode: 'app', active: 'share', body: `${flash(msg ? { text: msg } : null)}<div class="card center" style="max-width:520px"><h1>Put your page online first</h1><p>You can share your page after you press Put online in the editor.</p><p><a class="btn" href="/tools/editor">Open the editor</a></p></div>${addressCard}` });
-  const body = `${flash(msg ? { text: msg } : null)}<div class="bar"><h1>Share your page</h1></div>
+export function share({ user, csrf, company, url, channels, text, brochure }) {
+  if (company.status !== 'live') return layout({ title: 'Share my page', user, csrf, mode: 'app', active: 'share', body: `<div class="card center" style="max-width:520px"><h1>Put your page online first</h1><p>You can share your page after you press Deploy in the editor.</p><p><a class="btn" href="/tools/editor">Open the editor</a></p></div>` });
+  const body = `<div class="bar"><h1>Share your page</h1></div>
 <div class="card"><h2>Your link</h2><p class="addr">${esc(url)}</p><p class="actions"><button type="button" class="btn" data-copy="${esc(url)}">Copy link</button><a class="btn secondary" href="${esc(url)}" target="_blank" rel="noopener">Open my page ↗</a></p>
 <p class="micro">Each button below adds a small tag to the link, so your page statistics show which one brought visitors.</p></div>
 <div class="card"><h2>Send it to buyers</h2><div class="sharegrid">${channels.map(c => `<a class="sharebtn" href="${esc(c.href)}" target="_blank" rel="noopener"><b>${esc(c.label)}</b><small>${esc(c.hint)}</small></a>`).join('')}</div>
@@ -293,7 +288,7 @@ export function hub({ user, csrf }) {
 <p class="lead">Simple tools that help you get found, get enquiries and grow your sales. No design or technical skills needed.</p>
 <div class="hero-actions"><a class="btn" href="${user ? '/tools/app' : '/tools/signup'}">${user ? 'Open my page' : 'Make my free catalog page'} →</a><a class="btn secondary" href="/tools/digital-catalog/">See how it works</a></div></div>${MOCK}</div></section>
 <section class="section"><div class="wrap"><div class="section-head"><div class="eyebrow">Our tools</div><h2>Pick a tool and start</h2></div>
-<div class="grid3"><article class="card toolcard"><span class="pill">Ready to use</span><h3>Digital Catalog</h3><p class="muted">Make your own catalog page in 5 minutes. Add your products, press Put online, and share the link on WhatsApp, LinkedIn and Facebook. Buyers can send you enquiries.</p>
+<div class="grid3"><article class="card toolcard"><span class="pill">Ready to use</span><h3>Digital Catalog</h3><p class="muted">Make your own catalog page in 5 minutes. Add your products, press Deploy, and share the link on WhatsApp, LinkedIn and Facebook. Buyers can send you enquiries.</p>
 <p><a class="btn" href="/tools/digital-catalog/">See how it works →</a></p></article>
 <article class="card toolcard soon"><span class="pill">More on the way</span><h3>What should we build next?</h3><p class="muted">Tell us which tool would help your business most. We read every message.</p><p><a class="btn secondary" href="/#enquire">Tell us</a></p></article></div></div></section>`;
   return layout({ title: 'Free tools for manufacturers', body, user, csrf, robots: 'index,follow', path: '/tools/', desc: 'Free tools by Maalbecho for manufacturers, distributors and wholesalers: make a catalog page, share it and get enquiries.' });
@@ -341,7 +336,7 @@ ${c.status === 'live' ? `<p><a class="btn secondary sm" href="${esc(url)}" targe
 <div class="card"><h2>Owner</h2><p><strong>${esc(c.owner)}</strong><br>${esc(c.email)} ${c.email_verified_at ? '(confirmed)' : '(not confirmed)'}<br>${esc(c.phone)}<br>${esc([c.city, c.state].filter(Boolean).join(', '))} · ${esc(c.category)}</p>
 <p class="actions">${c.account_status === 'blocked' ? post('unblock', 'Unblock this account', 'btn secondary sm') : (c.role === 'admin' || c.account_id === user.id ? '<span class="muted">Admins cannot be blocked here.</span>' : post('block', 'Block this account', 'btn secondary sm danger', 'Block this owner? They are logged out and their page goes offline.'))}</p></div>
 <div class="card"><h2>${c.status === 'stopped' ? 'Turn the page on again' : 'Stop the page'}</h2>
-${c.status === 'stopped' ? `<p class="muted">The owner will get an email. ${c.has_live ? 'The page will be live again at once.' : 'The page goes back to draft; the owner presses Put online.'}</p><p>${post('restore', 'Turn on again', 'btn')}</p>`
+${c.status === 'stopped' ? `<p class="muted">The owner will get an email. ${c.has_live ? 'The page will be live again at once.' : 'The page goes back to draft; the owner presses Deploy.'}</p><p>${post('restore', 'Turn on again', 'btn')}</p>`
   : `<p class="muted">The page goes offline at once and the owner cannot put it online. The owner gets an email with your reason.</p><form method="post" action="/tools/admin/companies/${c.id}/stop" data-confirm="Stop this page now?">${csrfField(csrf)}<label>Reason (the owner will read this)<input name="reason" maxlength="300" required placeholder="For example: it copies another brand's name and logo"></label><button class="btn danger-btn" type="submit">Stop this page</button></form>`}</div>
 ${c.recentLeads.length ? `<div class="card"><h2>Latest enquiries <small class="muted">(${c.leads} in all)</small></h2><ul class="log">${c.recentLeads.map(l => `<li><span class="muted">${esc(dt(l.created_at))}</span> <b>${esc(l.name)}</b> ${esc(l.phone)}${l.product ? ` · ${esc(l.product)}` : ''} · ${esc(l.source)} <span class="badge">${esc(l.status)}</span></li>`).join('')}</ul></div>` : ''}
 ${c.reports.length ? `<div class="card"><h2>Reports about this page</h2><ul class="log">${c.reports.map(r => `<li><span class="muted">${esc(dt(r.created_at))}</span> <b>${esc(r.reason)}</b> ${r.status === 'closed' ? '(closed)' : ''}<br>${esc(r.details)}${r.reporter_email ? `<br><small class="muted">${esc(r.reporter_email)}</small>` : ''}</li>`).join('')}</ul></div>` : ''}

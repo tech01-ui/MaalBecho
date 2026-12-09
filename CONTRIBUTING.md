@@ -87,7 +87,7 @@ Then open a **Pull Request** to `main` on GitHub. Someone else looks at it and m
 
 **Text people read**
 - **Simple English**, short sentences. Our users are busy company owners, often on a phone.
-- Use the words the tool already uses: **Put online**, **Take offline**, **Enquiries**, **Company details**.
+- Use the words the tool already uses: **Deploy**, **Take offline**, **Enquiries**, **Company details**.
 - If you change a screen or a step, update the help guide too (`catalog/guide.mjs`, shown at `/tools/help`).
 
 ---

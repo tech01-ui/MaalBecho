@@ -39,10 +39,7 @@ jobs:
         run: npm test
 
       - name: Build case-study pages
-        run: |
-          npm ci
-          npm test
-          npm run build
+        run: npm run build
 
       - name: Commit generated pages
         run: |

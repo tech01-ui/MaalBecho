@@ -102,5 +102,4 @@ This keeps the last 7 days (Mon…Sun are overwritten weekly). Images are plain 
 ---
 
 # Digital Catalog (`/tools/` and `/manufacturers/`)
-
-The Digital Catalog is a second Node service (`catalog/`, port 3200) with its own MySQL database. Set it up with **[SETUP-CATALOG.md](SETUP-CATALOG.md)**. Do the blog steps above first.
+See [SETUP-CATALOG.md](SETUP-CATALOG.md): a separate service on port 3200 with its own MySQL database.

@@ -751,7 +751,7 @@ test('enquiries: the same buyer asking about another product within minutes is a
   assert.deepEqual(rows.map(r => r.product), ['Round pipe', 'Square pipe']); assert.equal(rows[0].phone, '+919876511111');
 });
 
-test('the company name changes on the live page and in emails only when it is put online', { skip }, async () => {
+test('the company name changes on the live page and in emails only when it is Deploy', { skip }, async () => {
   const d = await goodDoc('p73'); d.profile.name = 'Renamed Company 73';
   await api('/tools/api/draft', { doc: d }, 'p73');
   const [[c]] = await db.pool.query("SELECT name FROM companies WHERE slug = 'test-company-73'"); assert.equal(c.name, 'Test Company 73');

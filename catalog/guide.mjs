@@ -11,11 +11,11 @@ export const GUIDE = [
   <li><b>Sign up</b> and confirm your email.</li>
   <li><b>Quick setup:</b> answer 4 short screens. Your first page is made for you.</li>
   <li><b>Edit your page:</b> change the words, add photos, switch sections on or off.</li>
-  <li><b>Put online:</b> press one button. Your page is live.</li>
+  <li><b>Deploy:</b> press one button. Your page is live.</li>
   <li><b>Share</b> the link on WhatsApp, LinkedIn and Facebook. Print the QR code.</li>
   <li><b>Answer your enquiries</b> and watch your numbers grow.</li>
 </ol>
-<div class="doc-tip"><b>You cannot break anything.</b> Everything you change is saved as a <b>draft</b> first. Nobody sees a change until you press <b>Put online</b>. You can go back to the live version at any time.</div>
+<div class="doc-tip"><b>You cannot break anything.</b> Everything you change is saved as a <b>draft</b> first. Nobody sees a change until you press <b>Deploy</b>. You can go back to the live version at any time.</div>
 <h3>Keep these ready (about 20 minutes the first time)</h3>
 <ul>
   <li>Company name, city and state.</li>
@@ -38,9 +38,8 @@ export const GUIDE = [
   <li><b>Open your email.</b> We sent you a message called <i>Confirm your email for Maalbecho</i>. Press the button inside it. You can do this later too.</li>
 </ol>
 <div class="doc-tip">If something is wrong, a red message shows <b>right under that box</b>. Fix it and press <b>Create my page</b> again. If you already have an account, the message gives you a <b>Log in</b> link.</div>
-<div class="doc-note"><b>Why confirm the email?</b> You can edit your page without it, but you can only <b>Put online</b> after you confirm. If the email does not come, look in your Spam and Promotions folders. Press <b>Send the link again</b> on the <a href="/tools/app">My page</a> screen or in the editor's <b>% ready</b> list. Typed the wrong email? Change it on your <a href="/tools/profile">Profile</a>.</div>
-<div class="doc-note"><b>Your page address is made from your company name</b> (for example <i>sharma-steel-works</i>). If another company already has that name, we add a number. If your company name is in Hindi, Gujarati or another script, we make a short English address for you (for example <i>company-3f2a</i>). You can change the address any time on the <a href="/tools/share">Share</a> page (see <a href="#share">Share your page</a>).</div>
-<p>To log in later, type your <b>email or your mobile number</b> and your password. One mobile number can have only one account.</p>
+<div class="doc-note"><b>Why confirm the email?</b> You can edit your page without it, but you can only <b>Deploy</b> after you confirm. If the email does not come, look in your Spam and Promotions folders. Press <b>Send the link again</b> on the <a href="/tools/app">My page</a> screen or in the editor's <b>% ready</b> list. Typed the wrong email? Change it on your <a href="/tools/profile">Profile</a>.</div>
+<div class="doc-note"><b>Your page address is made from your company name</b> (for example <i>sharma-steel-works</i>). If another company already has that name, we add a number. If your company name is in Hindi, Gujarati or another script, we make a short English address for you (for example <i>company-3f2a</i>). You cannot change the address later in this version, so check the spelling of your company name.</div>
 <p>Forgot your password? On the <a href="/tools/login">log in page</a>, press <b>Forgot your password?</b> and we will email you a link.</p>` },
 
   { id: 'setup', title: 'Step 2: Quick setup', intro: 'Four short screens. They build your first page.', html: `
@@ -80,7 +79,7 @@ export const GUIDE = [
 <tr><th>% ready</th><td>Shows how complete your page is. Press it to see what is still missing.</td></tr>
 <tr><th>Computer / Phone</th><td>Switch the preview between a computer screen and a phone screen. Most buyers use a phone, so look at both.</td></tr>
 <tr><th>Open full preview</th><td>Opens your draft as a full page in a new tab. Only you can see it.</td></tr>
-<tr><th>Put online</th><td>Puts your page online. See <a href="#deploy">Put online and update</a>.</td></tr>
+<tr><th>Deploy</th><td>Puts your page online. See <a href="#deploy">Deploy and update</a>.</td></tr>
 <tr><th>Help</th><td>Opens this guide in a new tab.</td></tr>
 <tr><th>Your round icon</th><td>Profile, and Log out.</td></tr>
 </tbody></table>
@@ -206,7 +205,7 @@ export const GUIDE = [
 </tbody></table>
 <div class="doc-tip"><b>Also helps Google:</b> a description on every photo, your <b>PIN code</b> under Company details, enough text (150 words or more), and a <b>Questions and answers</b> section. Google can take a few days to show a new page.</div>` },
 
-  { id: 'deploy', title: 'Put online and update', icon: '', intro: 'Put your page online, and change it later.', html: `
+  { id: 'deploy', title: 'Deploy and update', icon: '', intro: 'Put your page online, and change it later.', html: `
 <h3>Before you put it online the first time: the % ready list</h3>
 <p>Press the <b>% ready</b> button. It shows what is done (✓) and what is missing. Each missing item is marked <b>Needed</b> (red) or <b>Optional</b> (grey). Only the Needed ones stop your page from going online.</p>
 <table class="doc-table"><thead><tr><th>Item</th><th>Needed?</th></tr></thead><tbody>
@@ -221,21 +220,21 @@ export const GUIDE = [
 </tbody></table>
 <div class="doc-note"><b>Example text.</b> A new section starts with example words, like <i>Write your answer here.</i> or <i>200+ happy clients</i>. The section shows a small orange label <b>Example text: write your own</b>. Write your own words, or switch the section off. Your page cannot go online with example text, so buyers never see it.</div>
 <div class="doc-tip"><b>A rule only counts while its section is on.</b> If you switch the Products section off, we do not ask for products. If you choose a <i>Text only</i> banner, we do not ask for a banner photo.</div>
-<h3>Put online</h3>
+<h3>Deploy</h3>
 <ol class="doc-steps">
-  <li>Press <b>Put online</b> in the top bar.</li>
-  <li>If something needed is missing, the % ready list opens. Fix those items and press <b>Put online</b> again.</li>
-  <li>A box shows your page address. Press <b>Put online now</b>.</li>
+  <li>Press <b>Deploy</b> in the top bar.</li>
+  <li>If something needed is missing, the % ready list opens. Fix those items and press <b>Deploy</b> again.</li>
+  <li>A box shows your page address. Press <b>Deploy now</b>.</li>
   <li>You see <b>Your page is live!</b> with your link. Press <b>Open my page</b> to look at it, or <b>Share…</b>.</li>
 </ol>
 <h3>Change your live page later</h3>
 <ol class="doc-steps">
   <li>Open the editor and change what you want. It saves by itself as a <b>draft</b>. The live page does not change yet.</li>
-  <li>The button now says <b>Update live page</b>. Press it, then <b>Put online now</b>.</li>
+  <li>The button now says <b>Update live page</b>. Press it, then <b>Deploy now</b>.</li>
 </ol>
 <table class="doc-table"><tbody>
 <tr><th>Discard changes</th><td>Shows when you have changes that are not live. It throws them away, and your draft becomes the same as the live page again.</td></tr>
-<tr><th>Take offline</th><td>On your <a href="/tools/app">My page</a> screen. It takes your page offline. Your draft is kept. Press Put online again to bring it back.</td></tr>
+<tr><th>Take offline</th><td>On your <a href="/tools/app">My page</a> screen. It takes your page offline. Your draft is kept. Press Deploy again to bring it back.</td></tr>
 <tr><th>Live ✓</th><td>The button shows this when the live page is up to date.</td></tr>
 </tbody></table>` },
 
@@ -311,14 +310,14 @@ export const GUIDE = [
 </ol>` },
 
   { id: 'help', title: 'Problems and answers', intro: 'If something does not work, look here first.', html: `
-<h3>I cannot press Put online / Put online opens a list</h3>
+<h3>I cannot press Deploy / Deploy opens a list</h3>
 <p>Press <b>% ready</b>. The items with an empty circle that are <b>needed</b> must be done. Most often it is the phone number, the enquiry email, a product, or <b>Email confirmed</b>.</p>
 <h3>The confirmation email did not come</h3>
 <p>Look in Spam or Promotions. On <a href="/tools/app">My page</a> press <b>Send the link again</b>. Check that your email is spelled right in <a href="/tools/profile">Profile</a>.</p>
 <h3>My photo did not upload</h3>
 <p>Use a JPG, PNG, WebP or GIF under 10 MB. If your internet is slow, wait for the small picture to appear before you do anything else. If you see <i>You have used all your photo space</i>, remove photos you do not use.</p>
 <h3>My changes are not on the live page</h3>
-<p>Changes are saved as a draft. Press <b>Update live page</b> and then <b>Put online now</b>.</p>
+<p>Changes are saved as a draft. Press <b>Update live page</b> and then <b>Deploy now</b>.</p>
 <h3>I made a mistake</h3>
 <p>If you have not put it online yet, change it back in the editor. If your live page is fine and your draft is wrong, press <b>Discard changes</b>.</p>
 <h3>The brochure section is missing</h3>
