@@ -18,6 +18,7 @@ p{margin:0 0 16px}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 [hidden]{display:none!important}
 :focus-visible{outline:3px solid #f6c19c;outline-offset:2px}
+.brand{text-decoration:none;display:inline-flex;align-items:center;gap:12px;color:var(--navy)}.brand-mark{height:47px;width:auto;display:block;flex:none}.brand small{display:block;font-size:10px;letter-spacing:.5px;margin-top:4px;color:var(--muted);font-weight:400}.brand.light,.brand.light .logo{color:#fff}.brand.light small{color:rgba(255,255,255,.78)}
 .logo{font:900 24px/1 'Archivo',Arial,sans-serif;letter-spacing:-1px;text-decoration:none;color:var(--navy)}.logo span{color:var(--orange)}.logo.light{color:#fff}
 
 /* ---------- buttons ---------- */

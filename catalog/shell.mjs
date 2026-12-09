@@ -39,7 +39,7 @@ const ICONS = {
 };
 export const icon = (n, size = 20) => n === 'wa' ? `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true"><path d="${WA_PATH}"/></svg>` : `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
-export const logo = (cls = '') => `<a class="logo${cls ? ' ' + cls : ''}" href="/" aria-label="Maalbecho home">maalbecho<span>.</span></a>`;
+export const logo = (cls = '') => `<a class="brand${cls ? ' ' + cls : ''}" href="/" aria-label="Maalbecho home"><img class="brand-mark" src="/assets/brand/maalbecho-box.png" alt="" width="200" height="149"><div class="brand-text"><div class="logo">maalbecho<span>.</span></div><small>Factory se market tak</small></div></a>`;
 
 /** The round icon with the person's initials and its drop-down. Closes when you click elsewhere (app.js). */
 export function avatarMenu(user, csrf) {
