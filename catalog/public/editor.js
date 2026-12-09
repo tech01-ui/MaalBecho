@@ -451,7 +451,7 @@
   var dep = boot.deploy, deployBtn = $('edDeploy'), ddlg = $('edDeployDlg');
   function updateDeploy(d) {
     dep = d; var live = d.status === 'live';
-    deployBtn.textContent = !live ? 'Put online' : d.changed ? 'Update live page' : 'Live ✓';
+    deployBtn.textContent = !live ? 'Deploy' : d.changed ? 'Update live page' : 'Live ✓';
     deployBtn.disabled = live && !d.changed;
     deployBtn.title = deployBtn.disabled ? 'Your live page is up to date' : (d.canDeploy ? '' : 'Finish the items marked Needed first');
     $('edLive').hidden = !live; $('edRevert').hidden = !(live && d.changed);
@@ -471,7 +471,7 @@
         box.hidden = false; $('edCheck').setAttribute('aria-expanded', 'true');
         setStatus('Before your page can go online: ' + (miss.join(', ') || 'finish the items marked Needed') + '.', true); return;
       }
-      $('edDeployUrl').textContent = dep.url; $('edDeployAsk').hidden = false; $('edDeployDone').hidden = true; $('edDeployGo').disabled = false; $('edDeployGo').textContent = 'Put online now';
+      $('edDeployUrl').textContent = dep.url; $('edDeployAsk').hidden = false; $('edDeployDone').hidden = true; $('edDeployGo').disabled = false; $('edDeployGo').textContent = 'Deploy now';
       if (ddlg.showModal) ddlg.showModal(); else ddlg.setAttribute('open', '');
     });
   });

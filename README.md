@@ -109,7 +109,7 @@ Open **http://127.0.0.1:3200/tools/**
 **Try the whole flow**
 1. Open `/tools/signup` and create an account.
 2. Open **http://localhost:8025** (Mailpit) and click the "Confirm your email" link.
-3. Do the quick setup (it opens by itself after sign up), then press **Put online** in the editor.
+3. Do the quick setup (it opens by itself after sign up), then press **Deploy** in the editor.
 4. Open the public page, send an enquiry, and see it in `/tools/leads`.
 
 **Make yourself an admin**

@@ -60,8 +60,8 @@ export const restoredEmail = ({ name, company, live }) => ({
   subject: `Your Maalbecho page "${company}" is back`,
   text: `Hi ${name},
 
-Good news: the stop on your page "${company}" was removed.${live ? ' Your page is live again.' : ' Open the editor and press Put online.'}`,
-  html: wrap('Your page is back', `<p>Hi ${esc(name)}, the stop on <b>${esc(company)}</b> was removed. ${live ? 'Your page is live again.' : 'Open the editor and press Put online.'}</p>${button(`${SITE_URL}/tools/app`, 'Go to my page')}`),
+Good news: the stop on your page "${company}" was removed.${live ? ' Your page is live again.' : ' Open the editor and press Deploy.'}`,
+  html: wrap('Your page is back', `<p>Hi ${esc(name)}, the stop on <b>${esc(company)}</b> was removed. ${live ? 'Your page is live again.' : 'Open the editor and press Deploy.'}</p>${button(`${SITE_URL}/tools/app`, 'Go to my page')}`),
 });
 export const reportEmail = ({ company, slug, report }) => ({
   subject: `Report about ${company}: ${report.reason}`,
