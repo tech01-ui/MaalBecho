@@ -32,13 +32,13 @@ export function validateSignup(b) {
     name: clean(b.name, 80), email: normalizeEmail(b.email), phone: normalizePhone(b.phone), company: clean(b.company, 80),
     city: clean(b.city, 60), state: clean(b.state, 60), category: CATEGORIES.includes(b.category) ? b.category : '',
   };
-  // Only five things are asked at sign-up. City, state and the kind of work come later, in the quick setup.
+  // Sign-up asks only for the person: name, mobile, email, password. The company name, city, state and kind of work come in the quick setup.
   const errors = [], fields = {};
   const bad = (k, text) => { fields[k] = fields[k] || text; errors.push(text); };
   if (values.name.length < 2) bad('name', 'Enter your name.');
   if (!isPhone(values.phone)) bad('phone', 'Enter a valid mobile number, for example 98765 43210.');
   if (!isEmail(values.email)) bad('email', 'Enter a valid email address.');
-  if (values.company.length < 2) bad('company', 'Enter your company name.');
+  if (values.company.length === 1) values.company = ''; // optional; one letter is not a name
   const prob = passwordProblem(String(b.password ?? ''));
   if (prob) bad('password', `Password: ${prob}`);
   if (b.terms !== '1') bad('terms', 'Please tick the box to accept the Rules and the Privacy Policy.');

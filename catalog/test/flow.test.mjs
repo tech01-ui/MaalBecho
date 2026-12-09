@@ -59,7 +59,7 @@ test('sign up makes the account, company, page and a verify email', { skip }, as
   const res = await signup(1);
   assert.equal(res.status, 302); assert.equal(res.headers.get('location'), '/tools/setup'); // straight to the quick setup
   const dash = await (await get('/tools/app', 'p1')).text();
-  assert.match(dash, /Test Company 1/); assert.match(dash, /manufacturers\/test-company-1\//); assert.match(dash, /Confirm your email/);
+  assert.match(dash, /Test Company 1/); assert.match(dash, /company\/test-company-1\//); assert.match(dash, /Confirm your email/);
   assert.match(mails(), /verify\?token=[a-f0-9]{64}/);
   const [[c]] = await db.pool.query("SELECT status, slug FROM companies WHERE name = 'Test Company 1'");
   assert.deepEqual({ ...c }, { status: 'draft', slug: 'test-company-1' });
@@ -206,7 +206,7 @@ const goodDoc = async who => { // a complete draft for the signed-in company, sa
     { id: 'cccccccc', type: 'contact', hidden: false, data: { title: 'Contact us', text: '', button: 'Send enquiry' } }];
   return d;
 };
-const pubGet = (slug, headers = {}) => fetch(base + `/manufacturers/${slug}/`, { redirect: 'manual', headers });
+const pubGet = (slug, headers = {}) => fetch(base + `/company/${slug}/`, { redirect: 'manual', headers });
 
 test('deploy is refused until the page is ready and the email is confirmed', { skip }, async () => {
   const empty = await api('/tools/api/deploy', null, 'p1'); const j = await empty.json();
@@ -223,10 +223,10 @@ test('deploy: the page goes live and is public, cached, and has search and share
   const saved = await (await api('/tools/api/draft', { doc: await goodDoc('p1') }, 'p1')).json();
   assert.equal(saved.deploy.canDeploy, true); assert.equal(saved.deploy.status, 'draft');
   const res = await api('/tools/api/deploy', null, 'p1'); const j = await res.json();
-  assert.equal(res.status, 200); assert.equal(j.url, 'http://localhost/manufacturers/test-company-1/'); assert.equal(j.deploy.status, 'live'); assert.equal(j.deploy.changed, false);
+  assert.equal(res.status, 200); assert.equal(j.url, 'http://localhost/company/test-company-1/'); assert.equal(j.deploy.status, 'live'); assert.equal(j.deploy.changed, false);
   const page = await pubGet('test-company-1'); const html = await page.text(); // no cookie: a stranger
   assert.equal(page.status, 200); assert.match(html, /<h1>Best pipes in town<\/h1>/); assert.match(html, /Round pipe/);
-  assert.match(html, /rel="canonical" href="http:\/\/localhost\/manufacturers\/test-company-1\/"/); assert.match(html, /property="og:image"/); assert.match(html, /application\/ld\+json/);
+  assert.match(html, /rel="canonical" href="http:\/\/localhost\/company\/test-company-1\/"/); assert.match(html, /property="og:image"/); assert.match(html, /application\/ld\+json/);
   assert.doesNotMatch(html, /noindex/); assert.doesNotMatch(html, /Preview\. The form works/); assert.match(html, /name="_ft"/);
   assert.equal(page.headers.get('cache-control'), 'no-cache'); assert.match(page.headers.get('content-security-policy'), /script-src 'self'/); assert.equal(page.headers.get('x-frame-options'), 'DENY');
   const again = await pubGet('test-company-1', { 'if-none-match': page.headers.get('etag') }); assert.equal(again.status, 304);
@@ -239,10 +239,10 @@ test('public page is only for live pages: drafts, unknown and bad addresses give
   assert.equal((await pubGet('no-such-company')).status, 404);
   assert.equal((await pubGet('..%2F..%2Fetc')).status, 404);
   assert.equal((await pubGet('AB')).status, 404);
-  const noSlash = await fetch(base + '/manufacturers/test-company-1?utm_source=x', { redirect: 'manual' });
-  assert.equal(noSlash.status, 301); assert.equal(noSlash.headers.get('location'), '/manufacturers/test-company-1/?utm_source=x');
-  assert.equal((await fetch(base + '/manufacturers/', { redirect: 'manual' })).status, 302);
-  assert.equal((await fetch(base + '/manufacturers/assets/page.css')).status, 200);
+  const noSlash = await fetch(base + '/company/test-company-1?utm_source=x', { redirect: 'manual' });
+  assert.equal(noSlash.status, 301); assert.equal(noSlash.headers.get('location'), '/company/test-company-1/?utm_source=x');
+  assert.equal((await fetch(base + '/company/', { redirect: 'manual' })).status, 302);
+  assert.equal((await fetch(base + '/company/assets/page.css')).status, 200);
 });
 
 test('editing after deploy changes only the draft until the next deploy', { skip }, async () => {
@@ -268,14 +268,14 @@ test('a script typed into the page is shown as text on the public page', { skip 
 });
 
 test('sitemap lists live pages only', { skip }, async () => {
-  const xml = await (await fetch(base + '/manufacturers/sitemap.xml')).text();
-  assert.match(xml, /manufacturers\/test-company-1\//); assert.doesNotMatch(xml, /test-company-1-2/); assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
+  const xml = await (await fetch(base + '/company/sitemap.xml')).text();
+  assert.match(xml, /company\/test-company-1\//); assert.doesNotMatch(xml, /test-company-1-2/); assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
 });
 
 test('unpublish takes the page offline at once and keeps the draft; deploying again brings it back', { skip }, async () => {
   const csrf = await csrfOf('p1'); const r = await post('/tools/unpublish', { _csrf: csrf }, 'p1'); assert.equal(r.status, 302);
   assert.equal((await pubGet('test-company-1')).status, 404);
-  assert.doesNotMatch(await (await fetch(base + '/manufacturers/sitemap.xml')).text(), /test-company-1\//);
+  assert.doesNotMatch(await (await fetch(base + '/company/sitemap.xml')).text(), /test-company-1\//);
   const boot = bootOf(await (await get('/tools/editor', 'p1')).text()); assert.equal(boot.deploy.status, 'draft'); assert.ok(boot.doc.sections.length >= 3);
   assert.equal((await api('/tools/api/deploy', null, 'p1')).status, 200); assert.equal((await pubGet('test-company-1')).status, 200);
 });
@@ -289,7 +289,7 @@ test('a page stopped by Maalbecho is offline and cannot be deployed', { skip }, 
   await db.pool.query("UPDATE companies SET status = 'draft' WHERE slug = 'test-company-1'");
 });
 
-// ---------------------------------------------------------------- enquiries, statistics, share, brochure
+// ---------------------------------------------------------------- enquiries, statistics, share
 const slug1 = 'test-company-1';
 let xffN = 0; // every call comes from its own buyer address, like real buyers do (the app trusts one proxy)
 const pubPost = (path, body, headers = {}) => fetch(base + path, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': `203.0.113.${(++xffN % 250) + 1}`, ...headers }, body: form(body) });
@@ -301,11 +301,11 @@ const lead = (n, extra = {}) => ({ name: `Ravi ${n}`, phone: `+9198123450${Strin
 test('the live page is back online for the enquiry tests', { skip }, async () => {
   assert.equal((await api('/tools/api/deploy', null, 'p1')).status, 200);
   assert.equal((await pubGet(slug1)).status, 200);
-  assert.match(await (await pubGet(slug1)).text(), /\/manufacturers\/assets\/page\.js/);
+  assert.match(await (await pubGet(slug1)).text(), /\/company\/assets\/page\.js/);
 });
 
 test('enquiry: a buyer (not logged in) sends the form; it is saved and the company is emailed', { skip }, async () => {
-  const res = await pubPost(`/manufacturers/${slug1}/enquire`, { ...lead(1), _ft: await tokenOfPublic(), source: 'whatsapp' }, { accept: 'application/json' });
+  const res = await pubPost(`/company/${slug1}/enquire`, { ...lead(1), _ft: await tokenOfPublic(), source: 'whatsapp' }, { accept: 'application/json' });
   assert.equal(res.status, 200); const j = await res.json(); assert.equal(j.ok, true); assert.match(j.message, /Test Company 1/);
   const [[row]] = await db.pool.query("SELECT l.*, c.slug FROM leads l JOIN companies c ON c.id = l.company_id WHERE l.phone = '+919812345001'");
   assert.equal(row.name, 'Ravi 1'); assert.equal(row.slug, slug1); assert.equal(row.source, 'whatsapp'); assert.equal(row.status, 'new'); assert.equal(row.ip_hash.length, 16);
@@ -315,31 +315,31 @@ test('enquiry: a buyer (not logged in) sends the form; it is saved and the compa
 
 test('enquiry: without JavaScript the buyer gets a thank-you page; the same phone twice counts once', { skip }, async () => {
   const body = { ...lead(2), _ft: await tokenOfPublic() };
-  const html = await pubPost(`/manufacturers/${slug1}/enquire`, body); assert.equal(html.status, 200); const text = await html.text();
-  assert.match(text, /Thank you, Ravi!/); assert.match(text, /noindex/); assert.match(text, /href="\/manufacturers\/test-company-1\/"/);
-  await pubPost(`/manufacturers/${slug1}/enquire`, body, { accept: 'application/json' });
+  const html = await pubPost(`/company/${slug1}/enquire`, body); assert.equal(html.status, 200); const text = await html.text();
+  assert.match(text, /Thank you, Ravi!/); assert.match(text, /noindex/); assert.match(text, /href="\/company\/test-company-1\/"/);
+  await pubPost(`/company/${slug1}/enquire`, body, { accept: 'application/json' });
   const [r] = await db.pool.query("SELECT 1 FROM leads WHERE phone = '+919812345002'"); assert.equal(r.length, 1);
 });
 
 test('enquiry: bad token, missing details, robots and unknown pages are refused', { skip }, async () => {
   const t = await tokenOfPublic(), J = { accept: 'application/json' };
-  assert.equal((await pubPost(`/manufacturers/${slug1}/enquire`, { ...lead(3), _ft: 'x.y' }, J)).status, 400);
-  assert.equal((await pubPost(`/manufacturers/${slug1}/enquire`, { ...lead(3), _ft: t, phone: '12' }, J)).status, 422);
-  const noName = await pubPost(`/manufacturers/${slug1}/enquire`, { ...lead(3), _ft: t, name: '' }, J); assert.equal(noName.status, 422); assert.match((await noName.json()).error, /name/);
-  const bot = await pubPost(`/manufacturers/${slug1}/enquire`, { ...lead(4), _ft: t, website: 'http://spam' }, J); assert.equal(bot.status, 200);
+  assert.equal((await pubPost(`/company/${slug1}/enquire`, { ...lead(3), _ft: 'x.y' }, J)).status, 400);
+  assert.equal((await pubPost(`/company/${slug1}/enquire`, { ...lead(3), _ft: t, phone: '12' }, J)).status, 422);
+  const noName = await pubPost(`/company/${slug1}/enquire`, { ...lead(3), _ft: t, name: '' }, J); assert.equal(noName.status, 422); assert.match((await noName.json()).error, /name/);
+  const bot = await pubPost(`/company/${slug1}/enquire`, { ...lead(4), _ft: t, website: 'http://spam' }, J); assert.equal(bot.status, 200);
   const [r] = await db.pool.query("SELECT 1 FROM leads WHERE phone IN ('+919812345003','+919812345004')"); assert.equal(r.length, 0);
-  assert.equal((await pubPost('/manufacturers/test-company-1-2/enquire', { ...lead(5), _ft: t }, J)).status, 404); // company 2 is a draft
-  assert.equal((await pubPost('/manufacturers/nope-nope/enquire', { ...lead(5), _ft: t }, J)).status, 404);
-  assert.equal((await pubPost(`/manufacturers/${slug1}/enquire`, { ...lead(5), _ft: t, message: '<script>alert(1)</script>' }, J)).status, 200);
+  assert.equal((await pubPost('/company/test-company-1-2/enquire', { ...lead(5), _ft: t }, J)).status, 404); // company 2 is a draft
+  assert.equal((await pubPost('/company/nope-nope/enquire', { ...lead(5), _ft: t }, J)).status, 404);
+  assert.equal((await pubPost(`/company/${slug1}/enquire`, { ...lead(5), _ft: t, message: '<script>alert(1)</script>' }, J)).status, 200);
 });
 
 test('statistics: visits and clicks are counted, robots and bad types are not', { skip }, async () => {
   const [[c]] = await db.pool.query("SELECT id FROM companies WHERE slug = 'test-company-1'");
   const count = async () => (await db.pool.query('SELECT type, source FROM page_events WHERE company_id = ?', [c.id]))[0];
-  const ev = (body, headers = BROWSER) => pubPost(`/manufacturers/${slug1}/event`, body, headers);
+  const ev = (body, headers = BROWSER) => pubPost(`/company/${slug1}/event`, body, headers);
   assert.equal((await ev({ type: 'view', source: 'LinkedIn' })).status, 204); assert.equal((await ev({ type: 'call', source: 'direct' })).status, 204);
   await ev({ type: 'view', source: 'x' }, { 'user-agent': 'Googlebot/2.1' }); await ev({ type: 'hack', source: 'x' }); await ev({ type: 'view' }, {});
-  assert.equal((await pubPost('/manufacturers/no-such-co/event', { type: 'view' }, BROWSER)).status, 204);
+  assert.equal((await pubPost('/company/no-such-co/event', { type: 'view' }, BROWSER)).status, 204);
   const rows = await count(); assert.deepEqual(rows.map(r => `${r.type}:${r.source}`).sort(), ['call:direct', 'view:linkedin']);
 });
 
@@ -368,7 +368,7 @@ test('enquiries page: filters and search', { skip }, async () => {
 });
 
 test('enquiries: delete only your own; CSV only your own, safe for Excel', { skip }, async () => {
-  await pubPost(`/manufacturers/${slug1}/enquire`, { ...lead(6), message: '=HYPERLINK("http://evil.example")', _ft: await tokenOfPublic() }, { accept: 'application/json' });
+  await pubPost(`/company/${slug1}/enquire`, { ...lead(6), message: '=HYPERLINK("http://evil.example")', _ft: await tokenOfPublic() }, { accept: 'application/json' });
   const [[l]] = await db.pool.query("SELECT id FROM leads WHERE phone = '+919812345006'");
   await post(`/tools/leads/${l.id}/delete`, { _csrf: await csrfOf('p2') }, 'p2'); assert.equal((await db.pool.query('SELECT 1 FROM leads WHERE id = ?', [l.id]))[0].length, 1);
   const csv = await get('/tools/leads.csv', 'p1'); const raw = Buffer.from(await csv.arrayBuffer()), text = raw.toString('utf8');
@@ -425,27 +425,11 @@ test('enquiries page: filter by where it came from and by time; the tab numbers 
 test('share page and QR code are for the live page of the signed-in company', { skip }, async () => {
   const html = await (await get('/tools/share', 'p1')).text();
   assert.match(html, /wa\.me\/\?text=[^"]*utm_source%3Dwhatsapp/); assert.match(html, /linkedin\.com\/sharing\/share-offsite\/\?url=[^"]*utm_source%3Dlinkedin/); assert.match(html, /facebook\.com\/sharer/); assert.match(html, /twitter\.com\/intent\/tweet/); assert.match(html, /mailto:\?subject=/);
-  assert.match(html, /\/tools\/qr\.png/); assert.match(html, /brochure\.pdf/);
+  assert.match(html, /\/tools\/qr\.png/); assert.doesNotMatch(html, /brochure/i);
   const svg = await get('/tools/qr.svg', 'p1'); assert.equal(svg.status, 200); assert.match(svg.headers.get('content-type'), /image\/svg\+xml/); assert.match(await svg.text(), /^<svg/);
   const png = await get('/tools/qr.png', 'p1'); assert.equal(png.status, 200); assert.equal(Buffer.from(await png.arrayBuffer()).subarray(1, 4).toString(), 'PNG'); assert.match(png.headers.get('content-disposition'), /attachment/);
   assert.match(await (await get('/tools/share', 'p2')).text(), /Put your page online first/); // company 2 is still a draft
   assert.equal((await get('/tools/qr.svg', 'p2')).status, 404); assert.equal((await get('/tools/qr.png', 'nobody')).status, 302);
-});
-
-test('brochure: a buyer gives name and phone, gets the PDF, and becomes an enquiry', { skip }, async () => {
-  const t = await tokenOfPublic(), url = `/manufacturers/${slug1}/brochure`;
-  assert.equal((await pubPost(url, { name: 'Sita', phone: '+919812345007', _ft: 'bad' })).status, 400);
-  assert.equal((await pubPost(url, { name: 'Sita', phone: '12', _ft: t })).status, 422);
-  const res = await pubPost(url, { name: 'Sita Devi', phone: '+919812345007', _ft: t, source: 'qr' });
-  assert.equal(res.status, 200); assert.equal(res.headers.get('content-type'), 'application/pdf'); assert.match(res.headers.get('content-disposition'), /attachment; filename="test-company-1-brochure\.pdf"/);
-  assert.equal(Buffer.from(await res.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
-  const [[row]] = await db.pool.query("SELECT product, source, name FROM leads WHERE phone = '+919812345007'"); assert.deepEqual({ ...row }, { product: 'Brochure download', source: 'qr', name: 'Sita Devi' });
-  assert.equal((await pubPost(url, { name: 'Sita Devi', phone: '+919812345007', _ft: t })).status, 200); // again: still gets the PDF
-  assert.equal((await db.pool.query("SELECT 1 FROM leads WHERE phone = '+919812345007'"))[0].length, 1);
-  assert.equal((await pubPost(url, { name: 'Bot', phone: '+919812345008', _ft: t, website: 'x' })).status, 200); assert.equal((await db.pool.query("SELECT 1 FROM leads WHERE phone = '+919812345008'"))[0].length, 0);
-  const own = await get('/tools/brochure.pdf', 'p1'); assert.equal(own.status, 200); assert.equal(own.headers.get('content-type'), 'application/pdf');
-  assert.equal((await get('/tools/brochure.pdf', 'p2')).status, 404); // company 2 is offline
-  const [ev] = await db.pool.query("SELECT 1 FROM page_events e JOIN companies c ON c.id = e.company_id WHERE c.slug = 'test-company-1' AND e.type = 'download'"); assert.ok(ev.length >= 1);
 });
 
 test('dashboard: shows the statistics and the number of new enquiries', { skip }, async () => {
@@ -455,7 +439,7 @@ test('dashboard: shows the statistics and the number of new enquiries', { skip }
 
 test('too many enquiries from one connection are slowed down', { skip }, async () => {
   const t = await tokenOfPublic(); let last;
-  for (let i = 0; i < 14; i++) { last = await pubPost(`/manufacturers/${slug1}/enquire`, { ...lead(20 + i), _ft: t }, { accept: 'application/json', 'x-forwarded-for': '198.51.100.9' }); if (last.status === 429) break; }
+  for (let i = 0; i < 14; i++) { last = await pubPost(`/company/${slug1}/enquire`, { ...lead(20 + i), _ft: t }, { accept: 'application/json', 'x-forwarded-for': '198.51.100.9' }); if (last.status === 429) break; }
   assert.equal(last.status, 429); assert.match((await last.json()).error, /Too many/);
 });
 
@@ -467,22 +451,22 @@ test('tools: the hub, the Digital Catalog page and the rules are public and inde
   const bare = await get('/tools/digital-catalog'); assert.equal(bare.status, 301); assert.equal(bare.headers.get('location'), '/tools/digital-catalog/');
   const terms = await get('/tools/terms'); assert.equal(terms.status, 200); assert.match(await terms.text(), /Rules for company pages/);
   assert.match(await (await get('/tools/signup')).text(), /href="\/tools\/terms"/); // sign-up links the rules
-  assert.match(await (await fetch(base + '/manufacturers/sitemap.xml')).text(), /<loc>http:\/\/localhost\/tools\/digital-catalog\/<\/loc>/);
+  assert.match(await (await fetch(base + '/company/sitemap.xml')).text(), /<loc>http:\/\/localhost\/tools\/digital-catalog\/<\/loc>/);
 });
 
 test('report this page: a visitor can report a live page; drafts cannot be reported; robots and bad tokens are ignored', { skip }, async () => {
   assert.equal((await api('/tools/api/deploy', null, 'p1')).status, 200); // company 1 is live (it may have been stopped by an earlier test)
-  const pageHtml = await (await pubGet(slug1)).text(); assert.match(pageHtml, /href="\/manufacturers\/test-company-1\/report" rel="nofollow">Report this page/);
-  const form = await fetch(base + `/manufacturers/${slug1}/report`); const html = await form.text(); assert.equal(form.status, 200); assert.match(html, /noindex/); assert.match(html, /Fake or misleading information/);
-  const ft = html.match(/name="_ft" value="([^"]+)"/)[1], url = `/manufacturers/${slug1}/report`;
+  const pageHtml = await (await pubGet(slug1)).text(); assert.match(pageHtml, /href="\/company\/test-company-1\/report" rel="nofollow">Report this page/);
+  const form = await fetch(base + `/company/${slug1}/report`); const html = await form.text(); assert.equal(form.status, 200); assert.match(html, /noindex/); assert.match(html, /Fake or misleading information/);
+  const ft = html.match(/name="_ft" value="([^"]+)"/)[1], url = `/company/${slug1}/report`;
   assert.equal((await pubPost(url, { reason: 'Spam or scam', _ft: 'x.y' })).status, 400);
   const none = await pubPost(url, { _ft: ft }); assert.equal(none.status, 422); assert.match(await none.text(), /choose what is wrong/);
   assert.equal((await pubPost(url, { reason: 'Hacking', _ft: ft })).status, 422); // not one of the listed reasons
   assert.equal((await pubPost(url, { reason: 'Spam or scam', _ft: ft, website: 'x' })).status, 200);
   assert.equal((await db.pool.query('SELECT 1 FROM reports'))[0].length, 0); // the robot's report was not saved
   const ok = await pubPost(url, { reason: 'Copies another company or brand', details: 'This is <b>my</b> brand', email: 'owner@brand.com', _ft: ft }); assert.equal(ok.status, 200); assert.match(await ok.text(), /Thank you/);
-  assert.equal((await fetch(base + '/manufacturers/test-company-1-2/report')).status, 404); // company 2 is a draft
-  assert.equal((await pubPost('/manufacturers/test-company-1-2/report', { reason: 'Spam or scam', _ft: ft })).status, 404);
+  assert.equal((await fetch(base + '/company/test-company-1-2/report')).status, 404); // company 2 is a draft
+  assert.equal((await pubPost('/company/test-company-1-2/report', { reason: 'Spam or scam', _ft: ft })).status, 404);
 });
 
 test('admin: only admins can open the admin panel', { skip }, async () => {
@@ -515,7 +499,7 @@ test('admin: stopping a page takes it offline at once, tells the owner, blocks D
   const stop = await post(`/tools/admin/companies/${c.id}/stop`, { reason: 'It copies another brand name and logo', _csrf: await csrfOf('p2') }, 'p2');
   assert.equal(stop.status, 302); assert.match(stop.headers.get('location'), /m=stopped/);
   assert.equal((await pubGet(slug1)).status, 404); // offline at once, even though pages are cached
-  assert.doesNotMatch(await (await fetch(base + '/manufacturers/sitemap.xml')).text(), /test-company-1\//);
+  assert.doesNotMatch(await (await fetch(base + '/company/sitemap.xml')).text(), /test-company-1\//);
   assert.ok(await waitFor(() => mails().includes('was stopped')));
   const mail = mails().split('--- ').find(m => m.includes('was stopped')); assert.match(mail, /To: person1@example\.com/); assert.match(mail, /It copies another brand name and logo/);
   const own = await (await get('/tools/app', 'p1')).text(); assert.match(own, /stopped by Maalbecho/);
@@ -567,7 +551,7 @@ test('pop-up: the live page has the enquiry pop-up and the buttons that open it;
 
 test('pop-up: an enquiry sent from the pop-up is saved, emailed to the company, and shown to the company and in the admin panel', { skip }, async () => {
   const h = await (await pubGet(slug1)).text(), ft = h.match(/<dialog[\s\S]*?name="_ft" value="([^"]+)"/)[1];
-  const res = await pubPost(`/manufacturers/${slug1}/enquire`, { name: 'Popup Buyer', phone: '+919855500001', email: 'popup@buyer.example', product: 'Round pipe', message: 'Price for 500 pieces?', source: 'whatsapp', _ft: ft }, { accept: 'application/json' });
+  const res = await pubPost(`/company/${slug1}/enquire`, { name: 'Popup Buyer', phone: '+919855500001', email: 'popup@buyer.example', product: 'Round pipe', message: 'Price for 500 pieces?', source: 'whatsapp', _ft: ft }, { accept: 'application/json' });
   assert.equal(res.status, 200); assert.equal((await res.json()).ok, true);
   const [[row]] = await db.pool.query("SELECT l.product, l.source, l.status, c.slug FROM leads l JOIN companies c ON c.id = l.company_id WHERE l.phone = '+919855500001'");
   assert.deepEqual({ ...row }, { product: 'Round pipe', source: 'whatsapp', status: 'new', slug: slug1 });
@@ -743,7 +727,7 @@ test('a logged-in person can still use the reset-password and log-in forms', { s
 test('enquiries: the same buyer asking about another product within minutes is a new enquiry; the same form twice counts once', { skip }, async () => {
   await liveAccount(73);
   const t = (await (await pubGet('test-company-73')).text()).match(/name="_ft" value="([^"]+)"/)[1];
-  const send = b => pubPost('/manufacturers/test-company-73/enquire', { name: 'Ravi', phone: '098765 11111', _ft: t, ...b }, { accept: 'application/json' });
+  const send = b => pubPost('/company/test-company-73/enquire', { name: 'Ravi', phone: '098765 11111', _ft: t, ...b }, { accept: 'application/json' });
   assert.equal((await send({ product: 'Round pipe', message: 'Need 10' })).status, 200);
   assert.equal((await send({ product: 'Round pipe', message: 'Need 10' })).status, 200); // double tap
   assert.equal((await send({ product: 'Square pipe', message: 'Also this' })).status, 200);
@@ -790,10 +774,10 @@ test('search and share: settings are saved; "hide from Google" adds noindex and 
   assert.equal((await api('/tools/api/deploy', null, 'p73')).status, 200);
   const live = await (await pubGet('test-company-73')).text();
   assert.match(live, /<meta name="robots" content="noindex,follow">/); assert.match(live, /"postalCode":"411001"/);
-  assert.doesNotMatch(await (await fetch(base + '/manufacturers/sitemap.xml')).text(), /test-company-73\//);
+  assert.doesNotMatch(await (await fetch(base + '/company/sitemap.xml')).text(), /test-company-73\//);
   d.seo.index = 'yes'; await api('/tools/api/draft', { doc: d }, 'p73'); await api('/tools/api/deploy', null, 'p73');
   assert.match(await (await pubGet('test-company-73')).text(), /content="index,follow/);
-  assert.match(await (await fetch(base + '/manufacturers/sitemap.xml')).text(), /test-company-73\//);
+  assert.match(await (await fetch(base + '/company/sitemap.xml')).text(), /test-company-73\//);
 });
 
 test('public page: browsers check again every time, so a stopped page goes away at once', { skip }, async () => {
@@ -845,7 +829,7 @@ test('page address: can be changed on the Share page; rules are checked; the old
   const ok = await change('Rao Steel Pune!'); assert.equal(ok.status, 302); assert.equal(ok.headers.get('location'), '/tools/share?m=address');
   const [[c]] = await db.pool.query("SELECT slug FROM companies WHERE name = 'Test Company 83'"); assert.equal(c.slug, 'rao-steel-pune');
   assert.equal((await pubGet('rao-steel-pune')).status, 200);
-  const old = await pubGet('test-company-83'); assert.equal(old.status, 301); assert.equal(old.headers.get('location'), '/manufacturers/rao-steel-pune/');
+  const old = await pubGet('test-company-83'); assert.equal(old.status, 301); assert.equal(old.headers.get('location'), '/company/rao-steel-pune/');
   assert.match(await (await get('/tools/share?m=address', 'p83')).text(), /The old link still works/);
   // another company cannot take the old address, but the owner can go back to it
   const other = await post('/tools/share/address', { slug: 'test-company-83', _csrf: await csrfOf('p73') }, 'p73'); assert.equal(other.status, 422);
@@ -856,11 +840,38 @@ test('page address: can be changed on the Share page; rules are checked; the old
 });
 
 test('visits: the same visitor opening the page again the same day is counted once', { skip }, async () => {
-  const send = xff => fetch(base + '/manufacturers/test-company-83/event', { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'Mozilla/5.0', 'x-forwarded-for': xff }, body: JSON.stringify({ type: 'view', source: 'direct' }) });
+  // sent the way the page itself sends it (page.js: a form body, like navigator.sendBeacon)
+  const send = xff => fetch(base + '/company/test-company-83/event', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/120', 'x-forwarded-for': xff }, body: 'type=view&source=direct' });
   const count = async () => (await db.pool.query("SELECT COUNT(*) n FROM page_events e JOIN companies c ON c.id = e.company_id WHERE c.slug = 'test-company-83' AND e.type = 'view'"))[0][0].n;
   const before = await count();
   await send('203.0.113.201'); await send('203.0.113.201'); await send('203.0.113.201'); await send('203.0.113.202');
   assert.equal(await count(), before + 2);
+});
+
+// ---------------------------------------------------------------- new: no company name at sign-up, /company/ addresses
+test('sign up without a company name: a neutral address first; the quick setup gives it the company name', { skip }, async () => {
+  const res = await freshAccount(75, { company: '' }); assert.equal(res.status, 302); assert.equal(res.headers.get('location'), '/tools/setup');
+  const [[c]] = await db.pool.query("SELECT c.name, c.slug FROM companies c JOIN accounts a ON a.id = c.account_id WHERE a.email = 'person75@example.com'");
+  assert.equal(c.name, ''); assert.match(c.slug, /^company-[a-f0-9]{4}$/);
+  const dash = await (await get('/tools/app', 'p75')).text(); assert.match(dash, /<h1>My page<\/h1>/);
+  assert.equal((await api('/tools/api/setup', setupBody(75, { name: 'Shree Ganesh Plastics' }), 'p75')).status, 200);
+  const [[c2]] = await db.pool.query("SELECT c.name, c.slug FROM companies c JOIN accounts a ON a.id = c.account_id WHERE a.email = 'person75@example.com'");
+  assert.deepEqual({ ...c2 }, { name: 'Shree Ganesh Plastics', slug: 'shree-ganesh-plastics' });
+  const form = await (await get('/tools/signup')).text(); assert.doesNotMatch(form, /name="company"/);
+});
+
+test('old /manufacturers/ links go to /company/ (pages, forms and the sitemap)', { skip }, async () => {
+  const r = await fetch(base + '/manufacturers/test-company-73/?utm_source=whatsapp', { redirect: 'manual' });
+  assert.equal(r.status, 301); assert.equal(r.headers.get('location'), '/company/test-company-73/?utm_source=whatsapp');
+  const p = await fetch(base + '/manufacturers/test-company-73/enquire', { method: 'POST', redirect: 'manual' });
+  assert.equal(p.status, 308); assert.equal(p.headers.get('location'), '/company/test-company-73/enquire');
+  assert.equal((await fetch(base + '/company/test-company-73/')).status, 200);
+  const xml = await (await fetch(base + '/company/sitemap.xml')).text(); assert.match(xml, /\/company\/test-company-73\//); assert.doesNotMatch(xml, /manufacturers/);
+});
+
+test('the brochure addresses are gone', { skip }, async () => {
+  assert.equal((await fetch(base + '/company/test-company-73/brochure', { method: 'POST' })).status, 404);
+  assert.equal((await get('/tools/brochure.pdf', 'p73')).status, 404);
 });
 
 test.after(async () => {

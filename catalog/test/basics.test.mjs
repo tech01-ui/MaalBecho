@@ -18,8 +18,8 @@ test('sign-up: good input is accepted and cleaned', () => {
 
 test('sign-up: each missing or wrong field gives a plain message', () => {
   const { errors, fields } = validateSignup({ name: '', email: 'nope', phone: '12', company: '', password: 'short', terms: '' });
-  assert.deepEqual(Object.keys(fields).sort(), ['company', 'email', 'name', 'password', 'phone', 'terms']); // one message under each wrong field
-  assert.equal(errors.length, 6);
+  assert.deepEqual(Object.keys(fields).sort(), ['email', 'name', 'password', 'phone', 'terms']); // one message under each wrong field
+  assert.equal(errors.length, 5); // the company name is not asked at sign-up (it comes in the quick setup)
   assert.ok(fields.email.includes('valid email') && fields.phone.includes('mobile number') && fields.password.includes('8') && fields.terms.includes('Rules'));
 });
 
@@ -115,4 +115,24 @@ test('emails: links use the site address and text is escaped', () => {
   assert.ok(resetEmail({ name: 'A', token: 'xyz' }).html.includes('/tools/reset?token=xyz'));
   const l = leadEmail({ company: 'Co', lead: { name: '<script>x</script>', phone: '1', email: '', product: 'Pipe', message: 'Hi' }, dashboardUrl: 'https://maalbecho.com/tools/app' });
   assert.ok(!l.html.includes('<script>') && l.subject.includes('Pipe'));
+});
+
+test('emails: all six use the same responsive layout, have a text version, and escape what people typed', async () => {
+  const M = await import('../mail.mjs');
+  const bad = '<script>x</script>';
+  const all = [
+    M.verifyEmail({ name: bad, token: 't' }), M.resetEmail({ name: bad, token: 't' }),
+    M.leadEmail({ company: bad, lead: { name: bad, phone: '+919876543210', email: 'r@x.in', product: bad, message: bad, source: 'whatsapp' }, dashboardUrl: 'https://maalbecho.com/tools/leads', pageUrl: 'https://maalbecho.com/company/x/' }),
+    M.stoppedEmail({ name: bad, company: bad, reason: bad }), M.restoredEmail({ name: bad, company: bad, live: false }),
+    M.reportEmail({ company: bad, slug: 'x', report: { reason: bad, details: bad, email: '' } }),
+  ];
+  for (const e of all) {
+    assert.ok(e.subject && e.text && e.html, 'subject, text and html');
+    assert.match(e.html, /<meta name="viewport" content="width=device-width,initial-scale=1">/);
+    assert.match(e.html, /@media only screen and \(max-width:620px\)/); // phone layout
+    assert.match(e.html, /maalbecho-box\.png/); assert.match(e.html, /A Team Variance company/);
+    assert.doesNotMatch(e.html, /<script>/);
+  }
+  const lead = all[2].html;
+  assert.match(lead, /href="tel:\+919876543210"/); assert.match(lead, /href="https:\/\/wa\.me\/919876543210\?text=/); assert.match(lead, /href="mailto:r@x\.in/);
 });

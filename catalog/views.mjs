@@ -1,6 +1,6 @@
 // HTML for the Digital Catalog tool screens (server-rendered, no inline scripts). Brand: navy #12283d, orange #ed8136, cream #faf7f2.
 // The frame (header, left menu, footer) comes from shell.mjs. Mobile first: see public/tools.css.
-import { esc } from '../build/templates.mjs';
+import { esc, stateCard } from '../build/templates.mjs';
 import { SITE_URL } from './config.mjs';
 import { CATEGORIES } from './validate.mjs';
 import { TEMPLATES, ACCENTS, LANGS, SECTION_TYPES, PROFILE_FIELDS, BG_OPTIONS, SEO_AREAS, SEO_INDEX, SAMPLE_TEXTS } from './sections.mjs';
@@ -25,7 +25,7 @@ export function catalogHome({ user, csrf }) {
 <h1>Make your catalog page in 5 minutes.</h1>
 <p class="lead">Add your products and details, press Deploy, and your company has its own page. Share it on WhatsApp, LinkedIn and Facebook, and buyers can send you enquiries.</p>
 <div class="hero-actions"><a class="btn" href="${cta}">${user ? 'Open my page' : 'Make my page, it is free'} →</a><a class="btn secondary" href="#how">See how it works</a></div>
-<p class="micro">Your page: <b>maalbecho.com/manufacturers/your-company/</b></p>
+<p class="micro">Your page: <b>maalbecho.com/company/your-company/</b></p>
 <ul class="trust"><li>No design skills needed</li><li>Works on every phone</li><li>Any language</li></ul></div>${MOCK}</div></section>
 <section class="section" id="how"><div class="wrap"><div class="section-head"><div class="eyebrow">How it works</div><h2>Three easy steps</h2></div>
 <div class="grid3"><article class="card"><span class="num">1</span><h3>Sign up</h3><p class="muted">Tell us your name, phone and company. It takes one minute.</p></article>
@@ -33,7 +33,7 @@ export function catalogHome({ user, csrf }) {
 <article class="card"><span class="num">3</span><h3>Deploy and share</h3><p class="muted">Press one button. Your page is live. Share the link or the QR code and get enquiries.</p></article></div></div></section>
 <section class="section alt"><div class="wrap"><div class="section-head"><div class="eyebrow">What you get</div><h2>Everything a buyer looks for</h2><p class="lead">Every page comes with the things that turn a visitor into an enquiry.</p></div>
 <div class="grid3">${feat('inbox', 'Enquiry form', 'Buyers send their name and phone. You get an email at once and see every enquiry in your dashboard.')}${feat('share', 'Share and QR code', 'Ready buttons for WhatsApp, LinkedIn, Facebook and email, and a QR code for visiting cards and boxes.')}${feat('grid', 'Product cards', 'Show photos, details and prices. Each product has its own Enquire button.')}
-${feat('edit', 'Your colour, your look', 'Choose your brand colour and a look. Change the top banner, sections and photos any time.')}${feat('user', 'Call and WhatsApp buttons', 'One tap for the buyer. They stay on screen while the buyer scrolls on a phone.')}${feat('home', 'Brochure (PDF)', 'We make a brochure from your page. Buyers give their name and phone, and you get a lead.')}</div></div></section>
+${feat('edit', 'Your colour, your look', 'Choose your brand colour and a look. Change the top banner, sections and photos any time.')}${feat('user', 'Call and WhatsApp buttons', 'One tap for the buyer. They stay on screen while the buyer scrolls on a phone.')}</div></div></section>
 <section class="section"><div class="wrap"><div class="cta-band"><h2>Ready to get more enquiries?</h2><p>Make your page now. It is free, and you can change everything later.</p><a class="btn" href="${cta}">${user ? 'Open my page' : 'Make my page, it is free'} →</a></div></div></section>`;
   return layout({ title: 'Make your catalog page in 5 minutes', body, user, csrf, robots: 'index,follow', path: '/tools/digital-catalog/' });
 }
@@ -51,13 +51,12 @@ export function signup({ values = {}, errors, fields = {}, token }) {
     : fields[k] ? `<span class="field-err" id="err-${k}">${esc(fields[k])}</span>` : '');
   const inv = k => (fields[k] ? ` aria-invalid="true" aria-describedby="err-${k}"` : '');
   const other = (errors || []).filter(e => !Object.values(fields).includes(e)); // problems that are not about one field (page expired, too many tries)
-  const body = `<div class="card form-card"><h1>Make your page</h1><p class="muted">It is free and takes one minute. We ask the rest later.</p>
+  const body = `<div class="card form-card"><h1>Make your page</h1><p class="muted">It is free and takes one minute. You tell us about your company in the next step.</p>
 ${other.length ? errList(other) : Object.keys(fields).length ? flash({ type: 'err', text: 'Please check the fields marked in red.' }) : ''}
 <form method="post" action="/tools/signup" novalidate><input type="hidden" name="_ft" value="${esc(token)}">${hp}
 <label class="${fields.name ? 'has-err' : ''}">Your name<input name="name" value="${v('name')}" autocomplete="name" required maxlength="80"${inv('name')}>${msg('name')}</label>
 <label class="${fields.phone ? 'has-err' : ''}">Mobile number<input name="phone" value="${v('phone')}" type="tel" inputmode="tel" autocomplete="tel" required placeholder="98765 43210"${inv('phone')}>${msg('phone')}</label>
 <label class="${fields.email ? 'has-err' : ''}">Email<input name="email" type="email" inputmode="email" value="${v('email')}" autocomplete="email" required maxlength="190"${inv('email')}><small class="muted">We send enquiries from buyers here.</small>${msg('email')}</label>
-<label class="${fields.company ? 'has-err' : ''}">Company name<input name="company" value="${v('company')}" autocomplete="organization" required maxlength="80"${inv('company')}>${msg('company')}</label>
 <label class="${fields.password ? 'has-err' : ''}">Password<span class="pw"><input name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters"${inv('password')}><button type="button" class="pw-show" data-showpw aria-label="Show password">Show</button></span>${msg('password')}</label>
 <label class="check${fields.terms ? ' has-err' : ''}"><input type="checkbox" name="terms" value="1"${values.terms ? ' checked' : ''}${inv('terms')}> <span>I agree to the <a href="/tools/terms" target="_blank" rel="noopener">Rules</a> and the <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>, and I will only add true information.${msg('terms')}</span></label>
 <button class="btn" type="submit">Create my page →</button></form>
@@ -92,12 +91,22 @@ export function reset({ token, formToken, errors }) {
   return authPage('New password', body, SIDE_BACK);
 }
 
+/** A page with one short message in the middle of the screen: page not found, a link that does not work, done.
+ *  actions: [[href, label, primary?], ...] */
+export const statePage = ({ title, text, code = '', icon = 'info', actions = [], user, csrf, robots }) => layout({ title, user, csrf, robots,
+  body: stateCard({ code, icon, title, text, actions }) });
+
 export const message = (title, text, { user, csrf, link } = {}) =>
-  layout({ title, user, csrf, body: `<div class="wrap" style="padding-top:48px;padding-bottom:64px"><div class="card form-card narrow center"><h1>${esc(title)}</h1><p>${esc(text)}</p>${link ? `<p><a class="btn" href="${esc(link[0])}">${esc(link[1])}</a></p>` : ''}</div></div>` });
+  statePage({ title, text, user, csrf, icon: /done|confirmed|thank/i.test(title) ? 'ok' : 'info', actions: link ? [[link[0], link[1], true]] : [] });
+
+/** A company page that is not online: wrong address, a draft, or taken offline. */
+export const pageNotFound = ({ user, csrf } = {}) => statePage({ user, csrf, code: '404', icon: 'search', title: 'This page is not online',
+  text: 'The address may be wrong, or the company has taken its page offline for now. Please check the link, or come back later.',
+  actions: [['/', 'Go to Maalbecho', false], ['/tools/signup', 'Make my free brochure', true]] });
 
 // ---------------------------------------------------------------- dashboard
 export function dashboard({ user, csrf, company, msg, check, hasDraft, deploy, stats, newLeads }) {
-  const url = `${SITE_URL}/manufacturers/${company.slug}/`;
+  const url = `${SITE_URL}/company/${company.slug}/`;
   const statusBadge = `<span class="badge ${company.status}">${company.status === 'live' ? 'Live' : company.status === 'stopped' ? 'Stopped' : 'Draft'}</span>`;
   const pageCard = `<div class="card"><h2>Your page</h2><p class="addr">${esc(url)}</p>
 ${company.status === 'live' ? `<p class="ok-line">Your page is live.${deploy?.changed ? ' <strong>You have changes that are not live yet.</strong> Open the editor and press "Update live page".' : ''}</p>
@@ -105,7 +114,7 @@ ${company.status === 'live' ? `<p class="ok-line">Your page is live.${deploy?.ch
 <form method="post" action="/tools/unpublish" class="inline" data-confirm="Take your page offline? Nobody will be able to open it until you put it online again. Your changes are kept.">${csrfField(csrf)}<button type="submit" class="linklike danger">Take offline</button></form></p>`
  : company.status === 'stopped' ? '<p class="muted">This page was stopped by Maalbecho. Please contact us to turn it on again.</p>'
  : '<p class="muted">Your page is not live yet. Fill in your details, then press Deploy.</p>'}</div>`;
-  const statsCard = company.status === 'live' && stats ? `<div class="card"><h2>Last 30 days</h2><div class="statrow"><div><b>${stats.views}</b><span>visits</span></div><div><b>${stats.calls + stats.whatsapp}</b><span>call and WhatsApp taps</span></div><div><b>${stats.leads}</b><span>enquiries</span></div><div><b>${stats.downloads}</b><span>brochure downloads</span></div></div>
+  const statsCard = company.status === 'live' && stats ? `<div class="card"><h2>Last 30 days</h2><div class="statrow"><div><b>${stats.views}</b><span>visits</span></div><div><b>${stats.calls + stats.whatsapp}</b><span>call and WhatsApp taps</span></div><div><b>${stats.leads}</b><span>enquiries</span></div></div>
 ${stats.sources.length ? `<p class="micro">Where visitors came from: ${stats.sources.map(r => `${esc(r.source)} (${r.n})`).join(', ')}</p>` : ''}</div>` : '';
   const enqCard = hasDraft ? `<div class="card"><h2>Enquiries</h2><p>${newLeads ? `<strong>${newLeads} new</strong> ${newLeads === 1 ? 'enquiry is' : 'enquiries are'} waiting for you.` : 'No new enquiries.'}</p><p class="actions"><a class="btn secondary" href="/tools/leads">See all enquiries</a></p></div>` : '';
   const readyCard = hasDraft ? `<div class="card"><h2>Your page is ${check.percent}% ready</h2><div class="meter" role="img" aria-label="${check.percent} percent ready"><i style="width:${check.percent}%"></i></div>
@@ -115,7 +124,7 @@ ${stats.sources.length ? `<p class="micro">Where visitors came from: ${stats.sou
   const body = `${flash(msg)}
 ${user.verified ? '' : `<div class="flash warn" role="status"><strong>Confirm your email.</strong> We sent a link to ${esc(user.email)}. Your page can go online only after you confirm. Not in your inbox? Check Spam and Promotions.
 <form method="post" action="/tools/resend" class="inline">${csrfField(csrf)}<button type="submit" class="linklike">Send the link again</button></form> · <a href="/tools/profile#email">Wrong email? Change it</a></div>`}
-<div class="bar"><h1>${esc(company.name)}</h1>${statusBadge}</div>
+<div class="bar"><h1>${esc(company.name || 'My page')}</h1>${statusBadge}</div>
 <div class="dash-grid"><div class="dash-col">${pageCard}${statsCard}${enqCard}</div><div class="dash-col">${readyCard}</div></div>`;
   return layout({ title: 'My page', body, user, csrf, mode: 'app', active: 'app' });
 }
@@ -187,7 +196,7 @@ export function editor({ user, csrf, company, doc, check, html, deploy, savedAt 
   const boot = { csrf, html, deploy, savedAt, company: { name: company.name, slug: company.slug, status: company.status }, email: user.email, doc, checklist: check,
     schema: { samples: SAMPLE_TEXTS, types: SECTION_TYPES, templates: TEMPLATES, accents: ACCENTS, langs: LANGS, profile: PROFILE_FIELDS, bgs: BG_OPTIONS, areas: SEO_AREAS, index: SEO_INDEX } };
   const body = `<div class="ed" id="ed">
-<div class="ed-bar"><a class="ed-back" href="/tools/app">← My page</a><strong class="ed-name">${esc(company.name)}</strong><span class="ed-status" id="edStatus" role="status" aria-live="polite">Saved</span>
+<div class="ed-bar"><a class="ed-back" href="/tools/app">← My page</a><strong class="ed-name">${esc(company.name || 'My page')}</strong><span class="ed-status" id="edStatus" role="status" aria-live="polite">Saved</span>
 <button type="button" class="ed-check" id="edCheck" aria-expanded="false"><span class="meter sm"><i id="edMeter" style="width:${check.percent}%"></i></span><span id="edPct">${check.percent}%</span> ready</button>
 <span class="ed-seg" role="group" aria-label="Preview size"><button type="button" data-w="desktop" aria-pressed="true">Computer</button><button type="button" data-w="mobile" aria-pressed="false">Phone</button></span>
 <a class="btn secondary sm ed-fullprev" href="/tools/preview" target="_blank" rel="noopener">Open full preview ↗</a>
@@ -268,9 +277,14 @@ ${rows.map((r, i) => leadDialog({ r, prev: rows[i - 1]?.id, next: rows[i + 1]?.i
 }
 
 // ---------------------------------------------------------------- share
-export function share({ user, csrf, company, url, channels, text, brochure }) {
-  if (company.status !== 'live') return layout({ title: 'Share my page', user, csrf, mode: 'app', active: 'share', body: `<div class="card center" style="max-width:520px"><h1>Put your page online first</h1><p>You can share your page after you press Deploy in the editor.</p><p><a class="btn" href="/tools/editor">Open the editor</a></p></div>` });
-  const body = `<div class="bar"><h1>Share your page</h1></div>
+export function share({ user, csrf, company, url, channels, text, msg = '', addressError = '', slugValue }) {
+  const live = company.status === 'live';
+  const addressCard = `<div class="card" id="address"><h2>Your page address</h2>${addressError ? flash({ type: 'err', text: addressError }) : ''}
+<form method="post" action="/tools/share/address" class="addr-form">${csrfField(csrf)}<label for="slug">maalbecho.com/company/</label>
+<div class="addr-row"><input id="slug" name="slug" value="${esc(slugValue ?? company.slug)}" maxlength="70" required autocomplete="off" spellcheck="false"${addressError ? ' aria-invalid="true"' : ''}><button class="btn secondary" type="submit">Save address</button></div></form>
+<p class="micro">Use English letters, numbers and dashes, for example <b>sharma-steel-works</b>. ${live ? 'Your old link keeps working: it sends people to the new address. Your QR code changes, so print the new one.' : 'Choose it now, before you put your page online.'}</p></div>`;
+  if (!live) return layout({ title: 'Share my page', user, csrf, mode: 'app', active: 'share', body: `${flash(msg ? { text: msg } : null)}<div class="card center" style="max-width:520px"><h1>Put your page online first</h1><p>You can share your page after you press Deploy in the editor.</p><p><a class="btn" href="/tools/editor">Open the editor</a></p></div>${addressCard}` });
+  const body = `${flash(msg ? { text: msg } : null)}<div class="bar"><h1>Share your page</h1></div>
 <div class="card"><h2>Your link</h2><p class="addr">${esc(url)}</p><p class="actions"><button type="button" class="btn" data-copy="${esc(url)}">Copy link</button><a class="btn secondary" href="${esc(url)}" target="_blank" rel="noopener">Open my page ↗</a></p>
 <p class="micro">Each button below adds a small tag to the link, so your page statistics show which one brought visitors.</p></div>
 <div class="card"><h2>Send it to buyers</h2><div class="sharegrid">${channels.map(c => `<a class="sharebtn" href="${esc(c.href)}" target="_blank" rel="noopener"><b>${esc(c.label)}</b><small>${esc(c.hint)}</small></a>`).join('')}</div>
@@ -278,7 +292,7 @@ export function share({ user, csrf, company, url, channels, text, brochure }) {
 <div class="card qrcard"><div><h2>QR code</h2><p>Print it on visiting cards, boxes, banners or your shop door. Buyers scan it with their phone camera.</p>
 <p class="actions"><a class="btn" href="/tools/qr.png" download="${esc(company.slug)}-qr.png">Download PNG</a><a class="btn secondary" href="/tools/qr.svg" download="${esc(company.slug)}-qr.svg">Download SVG (for printers)</a></p></div>
 <img src="/tools/qr.svg" alt="QR code of your page" width="180" height="180"></div>
-${brochure ? `<div class="card"><h2>Brochure (PDF)</h2><p>Buyers can download a brochure made from your page. They give their name and phone first, and you get them as enquiries.</p><p><a class="btn secondary" href="/tools/brochure.pdf" target="_blank" rel="noopener">See my brochure ↗</a></p></div>` : ''}`;
+`;
   return layout({ title: 'Share my page', body: body + addressCard, user, csrf, mode: 'app', active: 'share' });
 }
 
@@ -296,7 +310,7 @@ export function hub({ user, csrf }) {
 
 export function terms({ user, csrf }) {
   const body = `<div class="card legal"><h1>Rules for company pages</h1><p class="muted">Simple rules for the Maalbecho Digital Catalog. Please read them before you make a page.</p>
-<h2>What we give you</h2><p>A free page for your company at maalbecho.com/manufacturers/your-company/, an editor, an enquiry form, and tools to share your page. We may change or improve the tool over time.</p>
+<h2>What we give you</h2><p>A free page for your company at maalbecho.com/company/your-company/, an editor, an enquiry form, and tools to share your page. We may change or improve the tool over time.</p>
 <h2>What you promise</h2><ul><li>Everything on your page is true and belongs to you. You have the right to use the photos, names and logos you add.</li><li>You will not copy another company or brand, or pretend to be someone else.</li><li>You will not add anything illegal, offensive, misleading or harmful, and no spam or scams.</li><li>You will look after your password.</li></ul>
 <h2>What we may do</h2><p>We may take a page offline, or block an account, if it breaks these rules or someone reports a real problem. We will tell you why. Your draft is kept. We may also remove pages that stay unused for a long time.</p>
 <h2>Enquiries and privacy</h2><p>Enquiries sent through your page belong to you. We store them so you can see them, and we email them to you. Please use them only to answer the buyer. See our <a href="/privacy.html">Privacy Policy</a> for how we handle personal data.</p>
@@ -318,7 +332,7 @@ export function adminHome({ user, csrf, ov, data, status, search, audits, msg })
 <div class="statrow">${stat(ov.leads30, 'enquiries in 30 days')}${stat(ov.openReports, `<a href="/tools/admin/reports">open reports</a>`)}</div></div>
 <form class="filters" method="get" action="/tools/admin"><input name="q" value="${esc(search)}" placeholder="Search company, address, owner, email or phone" aria-label="Search"><select name="status" aria-label="Status"><option value="">All</option>${['live', 'draft', 'stopped'].map(s => `<option value="${s}"${status === s ? ' selected' : ''}>${s}</option>`).join('')}</select><button class="btn secondary sm" type="submit">Search</button></form>
 ${data.rows.length ? `<div class="tw-scroll"><table class="lt"><thead><tr><th>Company</th><th>Owner</th><th>Status</th><th>Enquiries</th><th>Joined</th></tr></thead><tbody>
-${data.rows.map(r => `<tr><td><a href="/tools/admin/companies/${r.id}"><strong>${esc(r.name)}</strong></a><br><small class="muted">/manufacturers/${esc(r.slug)}/</small>${r.open_reports ? ` <span class="badge stopped">${r.open_reports} report${r.open_reports > 1 ? 's' : ''}</span>` : ''}</td>
+${data.rows.map(r => `<tr><td><a href="/tools/admin/companies/${r.id}"><strong>${esc(r.name)}</strong></a><br><small class="muted">/company/${esc(r.slug)}/</small>${r.open_reports ? ` <span class="badge stopped">${r.open_reports} report${r.open_reports > 1 ? 's' : ''}</span>` : ''}</td>
 <td>${esc(r.owner)}<br><small class="muted">${esc(r.email)}${r.email_verified_at ? '' : ' (not confirmed)'}</small>${r.account_status === 'blocked' ? ' ' + badge('blocked') : ''}</td><td>${badge(r.status)}</td><td>${r.leads}</td><td class="nw">${esc(dt(r.created_at))}</td></tr>`).join('')}</tbody></table></div>
 ${data.pages > 1 ? `<p class="pager">${data.page > 1 ? `<a href="${qs({ page: data.page - 1 })}">← Newer</a>` : ''} Page ${data.page} of ${data.pages} (${data.total} companies) ${data.page < data.pages ? `<a href="${qs({ page: data.page + 1 })}">Older →</a>` : ''}</p>` : ''}`
   : '<div class="card center"><p class="muted">No company matches.</p></div>'}

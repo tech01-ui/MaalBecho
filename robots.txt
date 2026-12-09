@@ -6,4 +6,4 @@ Disallow: /tools/catalog/app/
 Disallow: /tools/catalog/admin/
 
 Sitemap: https://maalbecho.com/sitemap.xml
-Sitemap: https://maalbecho.com/manufacturers/sitemap.xml
+Sitemap: https://maalbecho.com/company/sitemap.xml

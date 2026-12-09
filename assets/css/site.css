@@ -9,7 +9,7 @@ button,.btn{cursor:pointer}
 .wrap{max-width:1160px;margin:auto;padding:0 28px}
 header{background:#fffffff5;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 .nav{display:flex;justify-content:space-between;align-items:center;gap:24px;padding-top:7px;padding-bottom:7px}
-.brand{text-decoration:none;display:inline-flex;align-items:center;gap:12px}
+.brand{text-decoration:none;display:inline-flex;align-items:center;gap:12px;flex:none}
 .brand-mark{height:47px;width:auto;display:block;flex:none}
 .brand .logo{font-size:24px}
 .brand small{display:block;font-size:10px;letter-spacing:.5px;margin-top:4px}
@@ -227,7 +227,7 @@ img{max-width:100%;height:auto}
 .menu-btn[aria-expanded="true"] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
 .menu-btn[aria-expanded="true"] span:nth-child(2){opacity:0}
 .menu-btn[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
-@media(max-width:850px){
+@media(max-width:1180px){
 .nav{padding-top:6px;padding-bottom:6px}
 .menu-btn{display:flex}
 .navlinks{display:none;position:absolute;left:0;right:0;top:100%;background:#fff;border-bottom:1px solid var(--line);box-shadow:0 18px 30px #12283d14;flex-direction:column;align-items:stretch;gap:0;padding:8px 22px 22px;font-size:17px}
@@ -333,3 +333,21 @@ section.more .post-card{background:#fff}
 .page-head.has-hero .crumbs a:hover{color:#fff}
 .page-head.has-hero .meta span+span:before,.page-head.has-hero .crumbs li+li:before{color:#7f93a3}
 @media(max-width:640px){.page-head.has-hero{padding:56px 0 40px}.share .sh{width:46px;height:46px}}
+/* header buttons: Sign up next to "Discuss my business"; under 1181px both sit in the menu */
+@media(min-width:1181px){.navlinks{gap:20px}.navlinks a{white-space:nowrap}.navlinks .btn{padding:12px 18px}}
+/* grid columns may shrink to the screen width (the enquiry form made phones scroll sideways) */
+.hero-grid>*,.two>*{min-width:0}
+
+/* ---------- error and message pages: the same card as the Digital Catalog (catalog/public/tools.css). Change both together. ---------- */
+.state-body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+.state-body>main{flex:1 0 auto;display:flex;flex-direction:column}
+.state-body>header,.state-body>footer{flex:none}
+.state-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:56px 16px;min-height:52vh;background:#fff}
+.state-card{width:100%;max-width:560px;text-align:center;background:#fff;border:1px solid var(--line);border-radius:20px;padding:40px 28px;box-shadow:0 18px 44px rgba(18,40,61,.08)}
+.state-code{margin:0 0 10px;font:900 13px/1 Arial,sans-serif;letter-spacing:.3em;color:#b85a14}
+.state-icon{width:84px;height:84px;margin:0 auto 18px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff3e8;color:#b85a14}
+.state-icon.ok{background:#e9f6ee;color:#1f6b3a}
+.state-card h1{font-size:clamp(24px,4vw,30px);line-height:1.2;letter-spacing:-.5px;margin:0 0 10px;max-width:none}
+.state-text{color:var(--muted);margin:0 auto 24px;max-width:42ch;font-size:16px;line-height:1.6}
+.state-actions{display:flex;flex-direction:column-reverse;gap:10px}.state-actions .btn{width:100%;white-space:nowrap;padding:13px 22px}
+@media(min-width:560px){.state-card{padding:48px 44px}.state-actions{flex-direction:row;flex-wrap:wrap;justify-content:center}.state-actions .btn{width:auto}}

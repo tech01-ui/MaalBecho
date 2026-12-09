@@ -43,7 +43,7 @@ export const SECTION_TYPES = [
   { id: 'products', label: 'Products', desc: 'Product cards with an Enquire button', single: true, fields: [
     EYEBROW, { k: 'text', name: 'title', label: 'Heading', max: 80 }, INTRO, { k: 'text', name: 'button', label: 'Button text', max: 30 },
     sel('columns', 'Products in a row (on a computer)', COLS), sel('shape', 'Photo shape', [['landscape', 'Wide'], ['square', 'Square']]),
-    { k: 'list', name: 'items', label: 'Products', itemLabel: 'Product', max: 24, fields: [
+    { k: 'list', name: 'items', label: 'Products', itemLabel: 'Product', max: 50, fields: [
       { k: 'text', name: 'name', label: 'Product name', max: 80 }, { k: 'textarea', name: 'desc', label: 'Short details', max: 300, rows: 3 },
       { k: 'text', name: 'price', label: 'Price or range (optional)', max: 40 }, { ...ITEM_IMG, name: 'image', altName: 'imageAlt' }], sampleItem: { name: '', desc: '', price: '', image: '', imageAlt: '' } }],
     sample: { eyebrow: '', title: 'Our products', intro: '', button: 'Enquire', columns: '3', shape: 'landscape', items: [] } },
@@ -74,11 +74,8 @@ export const SECTION_TYPES = [
     sample: { title: 'More about us', text: '' } },
   { id: 'contact', label: 'Contact and enquiry form', desc: 'Phone, address and the lead form', single: true, fields: [
     { k: 'text', name: 'title', label: 'Heading', max: 80 }, { k: 'textarea', name: 'text', label: 'Short text above the form', max: 300, rows: 2 },
-    { k: 'text', name: 'button', label: 'Form button text', max: 30 },
-    sel('brochure', 'Offer a brochure (PDF) to download', [['on', 'Yes'], ['off', 'No']], { help: 'We make it from your page and show it as its own section just above the footer. Buyers give their name and phone to get it, and you receive them as enquiries.' }),
-    { k: 'text', name: 'brochureTitle', label: 'Brochure section heading', max: 80, showIf: ['brochure', ['on']], help: 'Leave empty to use "Download our brochure".' },
-    { k: 'textarea', name: 'brochureText', label: 'Brochure section text', max: 200, rows: 2, showIf: ['brochure', ['on']] }],
-    sample: { title: 'Send us your enquiry', text: 'Tell us what you need. We will call you back.', button: 'Send enquiry', brochure: 'on', brochureTitle: '', brochureText: '' } },
+    { k: 'text', name: 'button', label: 'Form button text', max: 30 }],
+    sample: { title: 'Send us your enquiry', text: 'Tell us what you need. We will call you back.', button: 'Send enquiry' } },
 ];
 // Company details form (the editor builds it from this list). A name like "socials.linkedin" means profile.socials.linkedin.
 export const PROFILE_FIELDS = [

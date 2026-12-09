@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var slug = document.body.getAttribute('data-slug'); if (!slug) return; // the editor preview has no slug: nothing is counted there
-  var base = '/manufacturers/' + encodeURIComponent(slug) + '/';
+  var base = '/company/' + encodeURIComponent(slug) + '/';
   var params = new URLSearchParams(location.search);
   var source = (params.get('utm_source') || params.get('src') || 'direct').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40) || 'direct';
 
@@ -101,6 +101,4 @@
     window.addEventListener('resize', onScroll); onScroll();
   }
 
-  var bro = document.querySelector('form[data-brochure]');
-  if (bro) { var s2 = document.createElement('input'); s2.type = 'hidden'; s2.name = 'source'; s2.value = source; bro.appendChild(s2); }
 })();

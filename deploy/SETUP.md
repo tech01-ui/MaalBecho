@@ -101,5 +101,5 @@ This keeps the last 7 days (Mon…Sun are overwritten weekly). Images are plain 
 
 ---
 
-# Digital Catalog (`/tools/` and `/manufacturers/`)
+# Digital Catalog (`/tools/` and `/company/`)
 See [SETUP-CATALOG.md](SETUP-CATALOG.md): a separate service on port 3200 with its own MySQL database.

@@ -1,4 +1,4 @@
-// Digital Catalog service: sign up, log in and the company page tool at /tools/. Public pages come at /manufacturers/ (next step).
+// Digital Catalog service: sign up, log in and the company page tool at /tools/. Public pages come at /company/ (next step).
 // Run behind nginx on its own port (see deploy/SETUP-CATALOG.md).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +21,6 @@ import { renderPublic, sitemapXml, pageCache, thanksPage, reportPage } from './p
 import * as AD from './admin.mjs';
 import * as L from './leads.mjs';
 import QRCode from 'qrcode';
-import { brochurePdf, brochureAvailable } from './brochure.mjs';
 import { etag } from './security.mjs';
 import { saveUpload, MAX_BYTES } from './images.mjs';
 
@@ -93,7 +92,7 @@ t.post('/signup', wrap(async (req, res) => {
       // two sign-ups took the same page address at the same moment: simply try again (a new free address is found)
       if (e.code === 'ER_DUP_ENTRY' && /slug/.test(e.sqlMessage || '') && tries < 3) continue;
       if (e.code === 'ER_DUP_ENTRY') return exists();
-      if (/address|company name/i.test(e.message)) return page(422, [e.message], values, { company: e.message });
+      if (/address|company name/i.test(e.message)) return page(422, [e.message], values); // shown at the top: the form has no company field any more
       throw e;
     }
   }
@@ -173,7 +172,7 @@ const MSG = { welcome: { text: 'Welcome! Your account is ready.' }, sent: { text
 const mine = wrap(async (req, res, next) => { req.company = await P.companyOf(req.user.id); next(); });
 const draftOf = async req => (await P.getDraft(req.company))?.doc || null;
 const checkOf = (doc, req) => checklist(doc, { verified: req.user.verified });
-const pageUrl = company => `${SITE_URL}/manufacturers/${company.slug}/`;
+const pageUrl = company => `${SITE_URL}/company/${company.slug}/`;
 /** What the Deploy button needs to know. */
 async function deployState(req, doc) {
   return { status: req.company.status, changed: await P.hasChanges(req.company, doc), canDeploy: checkOf(doc, req).canDeploy, url: pageUrl(req.company) };
@@ -246,6 +245,11 @@ t.post('/api/setup', api, mine, jsonBody, wrap(async (req, res) => {
   await P.saveDraft(req.company, doc);
   const cat = CATEGORIES.includes(b.category) ? b.category : req.company.category;
   await q('UPDATE companies SET city = ?, state = ?, category = ? WHERE id = ?', [doc.profile.city, doc.profile.state, cat, req.company.id]);
+  // Sign-up does not ask for the company name, so the page starts with a neutral address (company-1a2b). Now that we know the name, use it.
+  if (/^company-[a-f0-9]{4}(-\d+)?$/.test(req.company.slug) && !(await one('SELECT published_at FROM companies WHERE id = ?', [req.company.id]))?.published_at) {
+    const slug = await freeSlug(doc.profile.name, s => P.slugUsed(s, req.company.id), [[doc.profile.city, cat && cat !== 'Other' ? cat.split(/,| and /)[0] : ''].filter(Boolean).join(' '), doc.profile.city]).catch(() => '');
+    if (slug && !/^company-/.test(slug)) await P.changeSlug(req.company, slug);
+  }
   audit(req.user.id, 'setup_done', req.company.slug);
   res.json({ ok: true });
 }));
@@ -253,7 +257,7 @@ t.post('/api/setup', api, mine, jsonBody, wrap(async (req, res) => {
 t.get('/editor', A.requireAuth, mine, wrap(async (req, res) => {
   const draft = await P.getDraft(req.company), doc = draft?.doc;
   if (!doc) return res.redirect('/tools/setup');
-  res.send(V.editor({ user: req.user, csrf: req.csrf, company: req.company, doc, savedAt: draft.updatedAt, check: checkOf(doc, req), deploy: await deployState(req, doc), html: renderPage(doc, req.company, { preview: true, brochure: brochureAvailable(doc) }) }));
+  res.send(V.editor({ user: req.user, csrf: req.csrf, company: req.company, doc, savedAt: draft.updatedAt, check: checkOf(doc, req), deploy: await deployState(req, doc), html: renderPage(doc, req.company, { preview: true }) }));
 }));
 
 // Autosave: the browser sends the whole page; it is cleaned, saved as the DRAFT, and the new preview comes back.
@@ -266,7 +270,7 @@ t.post('/api/draft', api, mine, jsonBody, wrap(async (req, res) => {
   const { doc, notes } = normalizeDoc(req.body?.doc, { companyId: req.company.id });
   if (doc.profile.name.length < 2) doc.profile.name = req.company.name; // the name can never be empty
   const savedAt = await P.saveDraft(req.company, doc);
-  res.json({ ok: true, savedAt, notes, checklist: checkOf(doc, req), deploy: await deployState(req, doc), html: renderPage(doc, req.company, { preview: true, brochure: brochureAvailable(doc) }) });
+  res.json({ ok: true, savedAt, notes, checklist: checkOf(doc, req), deploy: await deployState(req, doc), html: renderPage(doc, req.company, { preview: true }) });
 }));
 
 // Deploy: the draft becomes the live page. Unpublish takes it offline. Discard changes makes the draft the same as the live page again.
@@ -355,7 +359,7 @@ t.get('/leads.csv', A.requireAuth, mine, wrap(async (req, res) => { // the same 
   res.send(L.leadsCsv(await L.allLeads(req.company.id, leadFilters(req))));
 }));
 
-// Share: buttons for each network (each adds ?utm_source=... so the statistics show what worked), QR code, brochure.
+// Share: buttons for each network (each adds ?utm_source=... so the statistics show what worked), QR code.
 const enc = encodeURIComponent;
 function shareChannels(url, name) {
   const text = `Have a look at ${name}: our products and contact details.`, tag = s => `${url}?utm_source=${s}&utm_medium=share`;
@@ -366,14 +370,14 @@ function shareChannels(url, name) {
     { label: 'X (Twitter)', hint: 'Post a short message', href: `https://twitter.com/intent/tweet?url=${enc(tag('x'))}&text=${enc(text)}` },
     { label: 'Email', hint: 'Open your email app', href: `mailto:?subject=${enc(name)}&body=${enc(`${text} ${tag('email')}`)}` }] };
 }
-const liveOnly = (req, res, next) => (req.company.status === 'live' ? next() : res.status(404).type('text').send('Your page is not online yet.'));
+const liveOnly = (req, res, next) => (req.company.status === 'live' ? next() : res.status(404).send(V.statePage({ user: req.user, csrf: req.csrf, code: '404', icon: 'info', title: 'Your page is not online yet', text: 'Press Deploy in the editor first. Then your link, QR code and statistics are ready.', actions: [['/tools/app', 'Go to my page', false], ['/tools/editor', 'Open the editor', true]] })));
 const showShare = async (req, res, extra = {}, status = 200) => {
   const url = pageUrl(req.company), live = req.company.status === 'live' ? await P.getPublished(req.company) : null;
-  res.status(status).send(V.share({ user: req.user, csrf: req.csrf, company: req.company, url, ...shareChannels(url, req.company.name), brochure: !!live && brochureAvailable(live.doc),
+  res.status(status).send(V.share({ user: req.user, csrf: req.csrf, company: req.company, url, ...shareChannels(url, req.company.name),
     msg: req.query.m === 'address' ? 'Your page address is changed. The old link still works.' : '', ...extra }));
 };
 t.get('/share', A.requireAuth, mine, wrap((req, res) => showShare(req, res)));
-// Change the page address (maalbecho.com/manufacturers/<address>/). The old address keeps working once the page has been online.
+// Change the page address (maalbecho.com/company/<address>/). The old address keeps working once the page has been online.
 const slugLimit = S.limiter({ max: 5, windowMs: 24 * 3600 * 1000 });
 t.post('/share/address', A.requireAuth, mine, wrap(async (req, res) => {
   const slug = slugFromName(String(req.body.slug || '')).slice(0, 70).replace(/-+$/, '');
@@ -397,12 +401,6 @@ t.get('/qr.svg', A.requireAuth, mine, liveOnly, wrap(async (req, res) => {
 t.get('/qr.png', A.requireAuth, mine, liveOnly, wrap(async (req, res) => {
   res.set('Content-Disposition', `attachment; filename="${req.company.slug}-qr.png"`).type('image/png').send(await QRCode.toBuffer(`${pageUrl(req.company)}?utm_source=qr&utm_medium=print`, { width: 1000, margin: 2, errorCorrectionLevel: 'M' }));
 }));
-t.get('/brochure.pdf', A.requireAuth, mine, liveOnly, wrap(async (req, res) => { // the owner looks at the brochure buyers will get
-  const row = await P.liveBySlug(req.company.slug);
-  if (!row || !brochureAvailable(row.doc)) return res.status(404).type('text').send('No brochure is offered for this page.');
-  let pdf = pageCache.pdf(row.company.slug); if (!pdf) { pdf = await brochurePdf(row); pageCache.setPdf(row.company.slug, pdf); }
-  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${row.company.slug}-brochure.pdf"` }).send(pdf);
-}));
 
 // Photos
 const up = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } }).single('image');
@@ -418,17 +416,17 @@ t.post('/api/upload', api, mine, (req, res) => {
 t.get('/preview', A.requireAuth, mine, wrap(async (req, res) => {
   const doc = await draftOf(req);
   if (!doc) return res.redirect('/tools/setup');
-  res.send(renderPage(doc, req.company, { preview: true, brochure: brochureAvailable(doc), banner: '<div class="pg-previewbar">PREVIEW of your draft. Only you can see this page. <a href="/tools/editor">Back to the editor</a></div>' }));
+  res.send(renderPage(doc, req.company, { preview: true, banner: '<div class="pg-previewbar">PREVIEW of your draft. Only you can see this page. <a href="/tools/editor">Back to the editor</a></div>' }));
 }));
 
-app.use('/manufacturers/assets', express.static(path.join(ROOT, 'catalog/public'), { maxAge: PRODUCTION ? '1h' : 0, index: false, dotfiles: 'ignore', setHeaders: res => res.set('Cache-Control', PRODUCTION ? 'public, max-age=3600' : 'no-cache') }));
+app.use('/company/assets', express.static(path.join(ROOT, 'catalog/public'), { maxAge: PRODUCTION ? '1h' : 0, index: false, dotfiles: 'ignore', setHeaders: res => res.set('Cache-Control', PRODUCTION ? 'public, max-age=3600' : 'no-cache') }));
 // ---------- Public company pages ----------
 const pub = express.Router();
 pub.use((req, res, next) => {
   res.set({ 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'" });
   next();
 });
-// ----- Buyer's enquiry form, brochure download, and the page's small visit counter -----
+// ----- Buyer's enquiry form and the page's small visit counter -----
 pub.use(express.urlencoded({ extended: false, limit: '20kb' }));
 const leadIp = S.limiter({ max: 8, windowMs: 10 * 60 * 1000 });     // per buyer connection and company
 const leadCompany = S.limiter({ max: 200, windowMs: 3600 * 1000 }); // per company: stops a flood of fake enquiries
@@ -441,11 +439,11 @@ const SLUG = /^[a-z0-9-]{3,80}$/;
 async function notifyLead(row, v) {
   try {
     const to = row.doc.profile.email || (await one('SELECT a.email FROM accounts a JOIN companies c ON c.account_id = a.id WHERE c.id = ?', [row.company.id]))?.email;
-    if (to) await M.sendMail({ to, bcc: LEADS_BCC, ...M.leadEmail({ company: row.company.name, lead: v, dashboardUrl: `${SITE_URL}/tools/leads` }) });
+    if (to) await M.sendMail({ to, bcc: LEADS_BCC, ...M.leadEmail({ company: row.company.name, lead: v, dashboardUrl: `${SITE_URL}/tools/leads`, pageUrl: pageUrl(row.company) }) });
   } catch (e) { console.error('Enquiry email failed:', e.message); }
 }
 
-async function takeLead(req, res, brochure) {
+async function takeLead(req, res) {
   const slug = req.params.slug;
   const row = SLUG.test(slug) ? await P.liveBySlug(slug) : null;
   if (!row) return res.status(404).type('text').send('Not found');
@@ -456,25 +454,20 @@ async function takeLead(req, res, brochure) {
   if (!S.formTokenOk(b._ft, 'lead:' + slug, Date.now(), LEAD_FORM_MAX_AGE)) return fail(400, 'This page was open for a long time. Please refresh it and try again.');
   if (b.website) return thanks('', 'Thank you.'); // a robot filled the hidden field: say thanks and save nothing
   if (!leadIp.take(ip(req) + slug) || !leadCompany.take(slug)) return fail(429, 'Too many requests. Please try again in a few minutes.');
-  const { values, errors } = L.validateLead(brochure ? { name: b.name, phone: b.phone, source: b.source, product: 'Brochure download' } : b);
+  const { values, errors } = L.validateLead(b);
   if (errors.length) return fail(422, errors[0]);
-  if (brochure && !brochureAvailable(row.doc)) return fail(404, 'The brochure is not available.');
   const lead = await L.addLead(co.id, values, S.ipHash(ip(req)));
   if (!lead.duplicate) notifyLead(row, values);
-  if (!brochure) return thanks(values.name, `${co.name} has your enquiry and will call you soon.`);
-  L.recordEvent(co.id, 'download', values.source);
-  let pdf = pageCache.pdf(slug); if (!pdf) { pdf = await brochurePdf(row); pageCache.setPdf(slug, pdf); }
-  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${slug}-brochure.pdf"`, 'Cache-Control': 'no-store' }).send(pdf);
+  thanks(values.name, `${co.name} has your enquiry and will call you soon.`);
 }
-pub.post('/:slug/enquire', wrap((req, res) => takeLead(req, res, false)));
-pub.post('/:slug/brochure', wrap((req, res) => takeLead(req, res, true)));
+pub.post('/:slug/enquire', wrap((req, res) => takeLead(req, res)));
 
 // ----- "Report this page" -----
 const reportIp = S.limiter({ max: 5, windowMs: 3600 * 1000 });
 const liveCo = async slug => (SLUG.test(slug) ? one("SELECT id, name, slug FROM companies WHERE slug = ? AND status = 'live'", [slug]) : null);
 pub.get('/:slug/report', wrap(async (req, res) => {
   const co = await liveCo(req.params.slug);
-  if (!co) return res.status(404).type('text').send('Not found');
+  if (!co) return res.status(404).send(V.pageNotFound());
   res.set('Cache-Control', 'no-store').type('html').send(reportPage({ company: co, token: S.formToken('report:' + co.slug) }));
 }));
 pub.post('/:slug/report', wrap(async (req, res) => {
@@ -509,12 +502,12 @@ pub.get('/:slug', wrap(async (req, res) => {
   const [pathOnly, query] = req.originalUrl.split('?');
   if (!pathOnly.endsWith('/')) return res.redirect(301, pathOnly + '/' + (query ? '?' + query : '')); // one address per page
   const slug = req.params.slug;
-  const notFound = () => res.status(404).set('Cache-Control', 'no-store').type('html').send(V.layout({ title: 'Page not found', body: '<div class="card form-card narrow center"><h1>Page not found</h1><p>This page is not online. It may be a draft or it may have moved.</p><p><a class="btn" href="/tools/">Make your own page</a></p></div>' }));
+  const notFound = () => res.status(404).set('Cache-Control', 'no-store').type('html').send(V.pageNotFound());
   if (!/^[a-z0-9-]{3,80}$/.test(slug)) return notFound();
   let hit = pageCache.get(slug);
   if (!hit) {
     const row = await P.liveBySlug(slug);
-    if (!row) { const to = await P.redirectTarget(slug); return to ? res.redirect(301, `/manufacturers/${to}/`) : notFound(); }
+    if (!row) { const to = await P.redirectTarget(slug); return to ? res.redirect(301, `/company/${to}/`) : notFound(); }
     const html = await renderPublic(row);
     pageCache.set(slug, html, etag(html)); hit = pageCache.get(slug);
   }
@@ -522,16 +515,24 @@ pub.get('/:slug', wrap(async (req, res) => {
   if (req.headers['if-none-match'] === hit.etag) return res.status(304).end();
   res.type('html').send(hit.html);
 }));
-app.use('/manufacturers', pub);
+app.use('/company', pub);
+// Company pages used to live at /manufacturers/<name>/. Old links (shared on WhatsApp, saved by Google) go to the new address.
+app.use('/manufacturers', (req, res) => res.redirect(req.method === 'GET' || req.method === 'HEAD' ? 301 : 308, '/company' + req.url));
 app.use('/tools', t);
 app.get('/tools', (req, res) => res.redirect('/tools/'));
 
 // ---------- Errors ----------
-app.use((req, res) => res.status(404).type('text').send('Not found'));
+// Any other address: a proper page for people, plain text for programs.
+app.use((req, res) => (req.method === 'GET' && req.accepts(['html', 'json', 'text']) === 'html'
+  ? res.status(404).send(V.statePage({ code: '404', icon: 'search', title: 'Page not found', text: 'We could not find this page. The link may be old or typed wrong.', actions: [['/', 'Go to Maalbecho', false], ['/tools/', 'See our free tools', true]], robots: 'noindex,nofollow' }))
+  : res.status(404).type('text').send('Not found')));
 app.use((err, req, res, _next) => {
   const status = err.status >= 400 && err.status < 500 ? err.status : 500; // for example a broken or too large request body
   if (status === 500) console.error(err);
-  res.status(status).type(req.path.startsWith('/tools/api/') ? 'json' : 'text').send(req.path.startsWith('/tools/api/') ? JSON.stringify({ error: status === 413 ? 'That is too large.' : 'Something went wrong.' }) : status === 500 ? 'Something went wrong.' : 'Bad request.');
+  if (req.path.startsWith('/tools/api/')) return res.status(status).json({ error: status === 413 ? 'That is too large.' : 'Something went wrong.' });
+  if (req.method === 'GET' && req.accepts(['html', 'text']) === 'html') // a person in a browser: a proper page
+    return res.status(status).send(V.statePage({ code: String(status), icon: 'tools', title: status === 500 ? 'Something went wrong' : 'This request did not work', text: status === 500 ? 'Sorry, this page could not load right now. Please try again in a minute.' : 'Please go back and try again.', actions: [['/', 'Go to Maalbecho', false], ['/tools/', 'Back to the tools', true]], robots: 'noindex,nofollow' }));
+  res.status(status).type('text').send(status === 500 ? 'Something went wrong.' : 'Bad request.');
 });
 
 export { app };

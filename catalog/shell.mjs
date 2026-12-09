@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { esc } from '../build/templates.mjs';
+import { esc, siteHeader, siteFooter } from '../build/templates.mjs';
 import { SITE_URL, ROOT } from './config.mjs';
 import { initials, avatarColor } from './avatar.mjs';
 import { WA_PATH } from './icons.mjs';
@@ -77,24 +77,18 @@ function appFrame({ body, user, csrf, active }) {
 }
 
 // ---------------------------------------------------------------- public frame
-const NAV = [['/tools/', 'Free tools'], ['/tools/digital-catalog/', 'Digital Catalog'], ['/blog/', 'Blog']];
-function siteFrame({ body, user, csrf }) {
-  const links = NAV.map(([h, l]) => `<a href="${h}">${l}</a>`).join('');
-  const auth = user ? `<a class="btn sm" href="/tools/app">My page</a>${avatarMenu(user, csrf)}` : `<a class="login-link" href="/tools/login">Log in</a><a class="btn sm" href="/tools/signup">Start free</a>`;
+// The header is the main site's header (build/templates.mjs), so the menu looks the same on every page, on computers and on phones.
+function siteFrame({ body, user, path: p = '' }) {
+  const header = siteHeader({ active: p.startsWith('/tools/digital-catalog') ? 'tools' : '', account: user ? { href: '/tools/app', label: 'My page' } : null });
   return `<body class="site-body"><a class="skip" href="#main">Skip to content</a>
-<header class="sitehead"><div class="wrap sitehead-row">${logo()}<nav class="sitenav" aria-label="Main">${links}</nav><span class="grow"></span><div class="siteauth">${auth}</div>
-<details class="sitemenu"><summary aria-label="Menu">${icon('menu', 22)}</summary><div class="sitepanel">${links}${user ? '<a href="/tools/profile">Profile</a>' : '<a href="/tools/login">Log in</a>'}</div></details></div></header>
+${header}
 <main class="page" id="main">${body}</main>
-<footer class="sitefoot"><div class="wrap"><div class="footgrid"><div>${logo('light')}<p>Free tools for manufacturers, distributors and wholesalers.</p></div>
-<div><h4>Tools</h4><a href="/tools/">All free tools</a><a href="/tools/digital-catalog/">Digital Catalog</a><a href="/tools/signup">Make my page</a></div>
-<div><h4>Maalbecho</h4><a href="/">Home</a><a href="/blog/">Blog</a><a href="/case-studies/">Case studies</a></div>
-<div><h4>Legal</h4><a href="/tools/terms">Rules for company pages</a><a href="/privacy.html">Privacy Policy</a></div></div>
-<p class="footbar">&copy; ${new Date().getFullYear()} Maalbecho, a <a href="https://www.teamvariance.com/">Team Variance</a> company</p></div></footer>`;
+${siteFooter()}`;
 }
 
 /** mode: 'site' | 'app' | 'bare'. active: which left-menu item is highlighted (app mode). */
 export function layout({ title, body, user, csrf, desc = 'Make a free catalog page for your company in 5 minutes. Share it, get enquiries.', robots = 'noindex,nofollow', path: p = '/tools/', css = '', script = '', mode = 'site', active = '', bare = false }) {
   const m = bare ? 'bare' : mode;
-  const frame = m === 'app' && user ? appFrame({ body, user, csrf, active }) : m === 'bare' ? `<body class="bare">${body}` : siteFrame({ body, user, csrf });
+  const frame = m === 'app' && user ? appFrame({ body, user, csrf, active }) : m === 'bare' ? `<body class="bare">${body}` : siteFrame({ body, user, csrf, path: p });
   return `${head({ title, desc, robots, path: p, css })}${frame}${scripts(script)}</body></html>`;
 }

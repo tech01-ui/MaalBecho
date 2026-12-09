@@ -1,4 +1,4 @@
-/* Company catalog pages (/manufacturers/<name>/). MOBILE FIRST: the base rules are for a 360px phone,
+/* Company catalog pages (/company/<name>/). MOBILE FIRST: the base rules are for a 360px phone,
    media queries (min-width) then add the wider layouts. Every section uses the same container, spacing and heading style.
    The company's brand colour arrives as --accent / --on-accent / --accent-ink / --accent-soft (see color.mjs). */
 :root{--navy:#12283d;--ink:#1c2e3f;--muted:#5b6b7a;--line:#e3e8ed;--light:#f6f4ef;--accent:#ed8136;--on-accent:#12283d;--accent-ink:#b85a14;--accent-soft:#fdeee0;
@@ -143,7 +143,6 @@ body:has(.pg-navt:checked){overflow:hidden} /* the page behind does not scroll w
 .pg-form input:disabled,.pg-form textarea:disabled{background:#f4f6f8}
 .pg-form .pg-btn{width:100%}
 .pg-row{display:grid;gap:0 14px}
-.pg-brochure{background:var(--light)}.pg-brochure h3{margin:0 0 4px}
 .pg-thanks{text-align:center;padding:24px 8px}.pg-thanks b{display:block;font-size:22px;margin-bottom:6px}
 .pg-msg{color:#a12a1a;font-size:14px;margin:10px 0 0}
 .pg-thanks-page{max-width:520px;margin:12vh auto;padding:0 20px;text-align:center}
@@ -244,15 +243,34 @@ body:has(.pg-modal[open]){overflow:hidden}
   .pg-splithead .pg-sechead{margin-bottom:0}
 }
 
-/* ---------- brochure: a section of its own above the footer ---------- */
-.pg-brochure-sec{padding:calc(var(--py) * .75) 0}
-.pg-brochure-box{display:grid;gap:26px;align-items:center;padding:28px 20px;border-radius:24px;color:var(--on-accent);background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 72%,#000));box-shadow:0 18px 50px color-mix(in srgb,var(--accent) 35%,transparent)}
-.pg-brochure-ico{display:inline-flex;align-items:center;justify-content:center;width:68px;height:68px;border-radius:18px;background:rgba(255,255,255,.18);margin-bottom:16px}
-.pg-brochure-box .pg-eyebrow{color:inherit;opacity:.8}.pg-brochure-box h2{margin-bottom:10px}
-.pg-brochure-text{opacity:.92;font-size:17px;max-width:48ch}
-.pg-brochure-points{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px;font-weight:600}
-.pg-brochure-points li::before{content:'\2713';display:inline-block;width:22px;height:22px;margin-right:10px;border-radius:50%;background:rgba(255,255,255,.22);text-align:center;line-height:22px;font-size:13px}
-.pg-brochure-box .pg-form{border:0;box-shadow:0 14px 36px rgba(10,22,34,.28)}
-.pg-brochure-box .pg-form h3{margin:0 0 4px}
-@media(min-width:700px){.pg-brochure-box{padding:40px 36px}}
-@media(min-width:900px){.pg-brochure-box{grid-template-columns:1.1fr 1fr;gap:56px;padding:48px 52px}}
+
+
+/* "Made with Maalbecho": the same invitation on every company page. It keeps its own colours (not the company's brand colour),
+   sits on a light band between the page and the dark footer, and stacks on phones. */
+.pg-madeby{background:#f6f3ee;padding:36px 0;border-top:1px solid #ebe4d9}
+.pg-madeby-card{position:relative;overflow:hidden;display:grid;gap:20px;padding:24px 20px;border-radius:20px;color:#fff;
+  background:radial-gradient(120% 140% at 100% 0%,#24476a 0%,#12283d 55%,#0c1d2c 100%);box-shadow:0 18px 40px #12283d29}
+.pg-madeby-card::after{content:"";position:absolute;right:-60px;bottom:-70px;width:220px;height:220px;border-radius:50%;background:#ed8136;opacity:.14;pointer-events:none}
+.pg-madeby-brand{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:#fff;justify-self:start;position:relative;z-index:1}
+.pg-madeby-mark{display:flex;align-items:center;justify-content:center;width:58px;height:58px;border-radius:14px;background:#fff;box-shadow:0 6px 16px #0006;flex:none}
+.pg-madeby-mark img{width:44px;height:auto;display:block}
+.pg-madeby-logo{font:900 24px/1 'Archivo','Arial Black',Arial,sans-serif;letter-spacing:-.02em;white-space:nowrap}.pg-madeby-logo i{font-style:normal;color:#ed8136}
+.pg-madeby-copy{position:relative;z-index:1}
+.pg-madeby-eyebrow{margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#f9b17b}
+.pg-madeby-title{margin:0 0 14px;font-size:20px;line-height:1.3;font-weight:700;color:#fff}
+.pg-madeby-points{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:#dbe4eb}
+.pg-madeby-points li{display:inline-flex;align-items:center;gap:7px}.pg-madeby-points svg{flex:none}
+.pg-madeby-cta{display:flex;flex-direction:column;gap:10px;position:relative;z-index:1}
+.pg-madeby-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 24px;border-radius:999px;background:#ed8136;color:#14283a;font-weight:700;font-size:16px;text-decoration:none;white-space:nowrap;box-shadow:0 8px 22px #ed813659;transition:transform .15s,background .15s}
+.pg-madeby-btn:hover{background:#f29350;transform:translateY(-2px)}
+.pg-madeby-btn:focus-visible,.pg-madeby-more:focus-visible,.pg-madeby-brand:focus-visible{outline:3px solid #f9b17b;outline-offset:3px}
+.pg-madeby-more{text-align:center;color:#fff;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px;opacity:.85}.pg-madeby-more:hover{opacity:1}
+@media(min-width:640px){.pg-madeby-card{padding:28px 30px}.pg-madeby-cta{flex-direction:row;align-items:center;gap:18px}}
+@media(min-width:960px){
+  .pg-madeby{padding:44px 0}
+  .pg-madeby-card{grid-template-columns:auto 1fr auto;align-items:center;gap:32px;padding:30px 36px}
+  .pg-madeby-brand{flex-direction:column;align-items:center;gap:8px;padding-right:32px;border-right:1px solid #ffffff26}
+  .pg-madeby-logo{font-size:20px}
+  .pg-madeby-title{font-size:22px}
+  .pg-madeby-cta{flex-direction:column;align-items:stretch;gap:10px}
+}

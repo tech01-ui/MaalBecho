@@ -254,7 +254,7 @@
     if (!prod || prod.hidden || named < 3) box.appendChild(h('div', { class: 'ed-tip' }, [h('span', { text: !prod ? 'Your page has no products yet.' : prod.hidden ? 'Your Products section is switched off.' : named ? 'Buyers like to see 3 or more products.' : 'Add your products: buyers look for them first.' }),
       btn(prod && !prod.hidden ? '+ Add a product' : 'Show my products', function () {
         if (!prod) { prod = { id: rid(), type: 'products', hidden: false, data: clone(TYPES.products.sample) }; doc.sections.splice(Math.min(1, doc.sections.length), 0, prod); }
-        prod.hidden = false; if (prod.data.items.length < 24) prod.data.items.push(clone(TYPES.products.fields.filter(function (f) { return f.k === 'list'; })[0].sampleItem));
+        prod.hidden = false; if (prod.data.items.length < 50) prod.data.items.push(clone(TYPES.products.fields.filter(function (f) { return f.k === 'list'; })[0].sampleItem));
         state.open = prod.id; changed(); draw();
       }, 'btn sm')]));
     doc.sections.forEach(function (s, i) { box.appendChild(sectionCard(s, i, doc.sections.length)); });

@@ -1,4 +1,4 @@
-// Page addresses: /manufacturers/<slug>/
+// Page addresses: /company/<slug>/
 import crypto from 'node:crypto';
 import { slugify } from '../build/lib/content.mjs';
 

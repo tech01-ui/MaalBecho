@@ -112,7 +112,7 @@ const SECTION = {
       p.email && `<li><span>Email</span><a href="mailto:${esc(p.email)}">${esc(p.email)}</a></li>`,
       (p.address || p.city) && `<li><span>Address</span><address>${esc([p.address, [p.city, [p.state, p.pincode].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', '))}</address></li>`].filter(Boolean);
     return sec('', bg, `${heading({ title: d.title, intro: d.text }, 'Send us your enquiry')}<div class="pg-contactgrid"><div class="pg-infocard"><ul class="pg-lines">${lines.join('')}</ul>${p.mapUrl ? `<a class="pg-btn ghost sm" href="${esc(p.mapUrl)}" target="_blank" rel="noopener">Get directions</a>` : ''}</div>
-      <div class="pg-forms"><form class="pg-form" method="post" action="/manufacturers/${esc(c.slug)}/enquire" data-enquiry><fieldset${o.preview ? ' disabled' : ''}>
+      <div class="pg-forms"><form class="pg-form" method="post" action="/company/${esc(c.slug)}/enquire" data-enquiry><fieldset${o.preview ? ' disabled' : ''}>
         <input type="hidden" name="_ft" value="${esc(o.formToken || '')}"><div class="hp" aria-hidden="true"><label>Leave empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
         <div class="pg-row"><label>Your name<input name="name" required maxlength="80" autocomplete="name"></label>
         <label>Phone number<input name="phone" type="tel" required maxlength="20" autocomplete="tel"></label></div>
@@ -124,18 +124,6 @@ const SECTION = {
   },
 };
 
-const DOC_ICON = '<svg class="pg-ic" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>';
-/** The brochure download: a section of its own, the last one before the footer. The company's heading and text are optional. */
-function brochureSection(c, o, d, bg) {
-  const form = `<form class="pg-form" method="post" action="/manufacturers/${esc(c.slug)}/brochure" data-brochure><fieldset${o.preview ? ' disabled' : ''}>
-<input type="hidden" name="_ft" value="${esc(o.formToken || '')}"><div class="hp" aria-hidden="true"><label>Leave empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
-<h3>Get the PDF now</h3><p class="pg-note">Tell us who you are. The PDF downloads at once.</p>
-<div class="pg-row"><label>Your name<input name="name" required maxlength="80" autocomplete="name"></label><label>Phone number<input name="phone" type="tel" required maxlength="20" autocomplete="tel"></label></div>
-<button class="pg-btn" type="submit">${ic('down')}Download brochure (PDF)</button>${o.preview ? '<p class="pg-note">Preview. The form works on the live page.</p>' : ''}</fieldset></form>`;
-  return `<section class="pg-sec pg-brochure-sec bg-${bg}" id="brochure"><div class="pg-wrap"><div class="pg-brochure-box"><div class="pg-brochure-copy"><span class="pg-brochure-ico">${DOC_ICON}</span><p class="pg-eyebrow">Free download</p>
-<h2>${esc(d.brochureTitle || 'Download our brochure')}</h2><p class="pg-brochure-text">${esc(d.brochureText || 'Our products and contact details in one PDF. Keep it, or share it with your team.')}</p>
-<ul class="pg-brochure-points"><li>Product list with details</li><li>Our contact details</li><li>A QR code to this page</li></ul></div>${form}</div></div></section>`;
-}
 
 const SOCIALS = [['linkedin', 'LinkedIn'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['youtube', 'YouTube']];
 const LINKS = [['about', 'About'], ['products', 'Products'], ['why', 'Why us'], ['gallery', 'Gallery'], ['faq', 'FAQ'], ['contact', 'Contact']];
@@ -152,7 +140,7 @@ function backgrounds(sections) {
 }
 
 /** doc: a clean doc (see sections.mjs). company: { slug }.
- *  opts: { preview, banner (html shown above the page), formToken, brochure, canonical, head, scripts } -> full HTML. */
+ *  opts: { preview, banner (html shown above the page), formToken, canonical, head, scripts } -> full HTML. */
 export function renderPage(doc, company, opts = {}) {
   const p = doc.profile, c = { profile: p, slug: company.slug };
   const sections = doc.sections.filter(s => !s.hidden && SECTION[s.type]);
@@ -160,13 +148,11 @@ export function renderPage(doc, company, opts = {}) {
   const hasContact = sections.some(s => s.type === 'contact');
   const ctx = { ...opts, hasContact };
   const body = sections.map((s, i) => SECTION[s.type](s.data, c, ctx, bgs[i])).filter(Boolean).join('\n');
-  const contactSection = sections.find(s => s.type === 'contact');
-  const brochureHtml = opts.brochure && contactSection ? brochureSection(c, opts, contactSection.data, bgs.at(-1) === 'white' ? 'light' : 'white') : '';
   const title = doc.seo.title || p.name, desc = doc.seo.description || p.tagline || p.name;
   const has = t => sections.some(s => s.type === t);
   const links = LINKS.filter(([t]) => has(t));
   const social = SOCIALS.filter(([k]) => p.socials[k]).map(([k, l]) => `<a href="${esc(p.socials[k])}" target="_blank" rel="noopener noreferrer">${l}</a>`).join('');
-  const url = opts.canonical || `${SITE_URL}/manufacturers/${company.slug}/`;
+  const url = opts.canonical || `${SITE_URL}/company/${company.slug}/`;
   const sticky = [p.phone && `<a class="call" href="tel:${esc(p.phone)}" data-track="call">${ic('phone')}<span>Call</span></a>`, p.whatsapp && `<a class="wa" href="${esc(waUrl(p))}" target="_blank" rel="noopener" data-track="whatsapp">${ic('wa')}<span>WhatsApp</span></a>`,
     hasContact && `<a class="main" ${enq(ctx, c)}>${ic('chat')}<span>Enquire</span></a>`].filter(Boolean).join('');
   // round buttons at the bottom right: chat on WhatsApp (computers; phones have it in the bar) and back to top
@@ -175,7 +161,7 @@ export function renderPage(doc, company, opts = {}) {
   const contactSec = sections.find(s => s.type === 'contact');
   const modal = contactSec && !opts.preview ? `<dialog class="pg-modal" id="pgenq" aria-labelledby="pgenq-title"><div class="pg-modalbox"><button type="button" class="pg-modalx" data-close aria-label="Close">${ic('x', 20)}</button>
 <h2 id="pgenq-title">Send your enquiry</h2><p class="pg-note">${esc(contactSec.data.text || 'Tell us what you need. We will call you back.')}</p>
-<form class="pg-form" method="post" action="/manufacturers/${esc(company.slug)}/enquire" data-enquiry>
+<form class="pg-form" method="post" action="/company/${esc(company.slug)}/enquire" data-enquiry>
 <input type="hidden" name="_ft" value="${esc(opts.formToken || '')}"><div class="hp" aria-hidden="true"><label>Leave empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
 <div class="pg-row"><label>Your name<input name="name" required maxlength="80" autocomplete="name"></label><label>Phone number<input name="phone" type="tel" required maxlength="20" autocomplete="tel"></label></div>
 <label>Email (optional)<input name="email" type="email" maxlength="190" autocomplete="email"></label>
@@ -187,7 +173,7 @@ export function renderPage(doc, company, opts = {}) {
   return `<!DOCTYPE html>
 <html lang="${doc.lang === 'other' ? 'en' : esc(doc.lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="${esc(doc.accent)}">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}">${opts.preview ? '<meta name="robots" content="noindex,nofollow">' : `<link rel="canonical" href="${esc(url)}"><meta name="robots" content="${doc.seo.index === 'no' ? 'noindex,follow' : 'index,follow,max-image-preview:large,max-snippet:-1'}">`}
-${opts.head || ''}<link rel="stylesheet" href="/manufacturers/assets/page.css?v=${cssVersion()}"></head>
+${opts.head || ''}<link rel="stylesheet" href="/company/assets/page.css?v=${cssVersion()}"></head>
 <body class="t-${esc(doc.template)}"${opts.preview ? '' : ` data-slug="${esc(company.slug)}"`} style="${accentVars(doc.accent)}">${opts.banner || ''}
 ${links.length ? '<input type="checkbox" id="pgnav" class="pg-navt" aria-hidden="true" tabindex="-1">' : ''}
 <header class="pg-head"><div class="pg-wrap pg-headrow"><a class="pg-brand" href="#top">${p.logo ? img(p.logo, p.name, { sizes: '140px', eager: true, cls: 'pg-logo' }) : ''}<span>${esc(p.name)}</span></a>
@@ -200,14 +186,27 @@ ${links.length ? `<label for="pgnav" class="pg-scrim"></label>
 <div class="pg-drawercta">${p.whatsapp ? `<a class="pg-btn wa" href="${esc(waUrl(p))}" target="_blank" rel="noopener" data-track="whatsapp">${ic('wa')}WhatsApp us</a>` : ''}${p.phone ? `<a class="pg-btn ghost" href="tel:${esc(p.phone)}" data-track="call">${ic('phone')}Call us</a>` : ''}${hasContact ? `<a class="pg-btn" ${enq(ctx, c)}>${ic('chat')}Enquire now</a>` : ''}</div></aside>` : ''}
 <main id="top">
 ${body || '<section class="pg-sec bg-white"><div class="pg-wrap"><p class="pg-note">Nothing to show yet. Turn on a section in the editor.</p></div></section>'}
-${brochureHtml}
 </main>
+${madeBy(company.slug)}
 <footer class="pg-foot"><div class="pg-wrap"><div class="pg-footgrid">
 <div class="pg-footbrand"><b>${esc(p.name)}</b>${p.tagline ? `<p>${esc(p.tagline)}</p>` : ''}${p.website ? `<p><a href="${esc(p.website)}" target="_blank" rel="noopener">${esc(p.website.replace(/^https:\/\//, ''))}</a></p>` : ''}</div>
 ${links.length ? `<div><h4>Quick links</h4><ul>${links.map(([t, l]) => `<li><a href="#${t}">${l}</a></li>`).join('')}</ul></div>` : ''}
 ${contactLines || social ? `<div><h4>Get in touch</h4><ul>${contactLines}</ul>${social ? `<p class="pg-social">${social}</p>` : ''}</div>` : ''}</div>
-<div class="pg-footbar"><span>&copy; ${new Date().getFullYear()} ${esc(p.name)}</span><span>Made with <a href="${SITE_URL}/tools/?utm_source=company-page&amp;utm_medium=footer&amp;utm_campaign=${esc(company.slug)}" rel="noopener">maalbecho.</a>${opts.preview ? '' : ` <a class="pg-report" href="/manufacturers/${esc(company.slug)}/report" rel="nofollow">Report this page</a>`}</span></div></div></footer>
+<div class="pg-footbar"><span>&copy; ${new Date().getFullYear()} ${esc(p.name)}</span><span>Made with <a href="${SITE_URL}/tools/?utm_source=company-page&amp;utm_medium=footer&amp;utm_campaign=${esc(company.slug)}" rel="noopener">maalbecho.</a>${opts.preview ? '' : ` <a class="pg-report" href="/company/${esc(company.slug)}/report" rel="nofollow">Report this page</a>`}</span></div></div></footer>
 ${sticky ? `<div class="pg-sticky">${sticky}</div>` : ''}${floats}${modal}${opts.scripts || ''}</body></html>`;
+}
+
+/** "Made with Maalbecho": the same invitation at the bottom of every company page, with the Maalbecho logo.
+ *  The links carry the company's address, so the statistics show which page brought the sign-up. */
+function madeBy(slug) {
+  const utm = `utm_source=company-page&amp;utm_medium=madeby&amp;utm_campaign=${esc(slug)}`;
+  const tick = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="#ed8136"/><path d="M5.8 10.4l2.7 2.6 5.7-6" fill="none" stroke="#14283a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  return `<aside class="pg-madeby" aria-label="Made with Maalbecho"><div class="pg-wrap"><div class="pg-madeby-card">
+<a class="pg-madeby-brand" href="${SITE_URL}/?${utm}" rel="noopener" aria-label="Maalbecho home page"><span class="pg-madeby-mark"><img src="/assets/brand/maalbecho-box.png" alt="" width="200" height="149" loading="lazy" decoding="async"></span><span class="pg-madeby-logo">maalbecho<i>.</i></span></a>
+<div class="pg-madeby-copy"><p class="pg-madeby-eyebrow">Made with Maalbecho</p><p class="pg-madeby-title">Want a digital brochure like this for your company?</p>
+<ul class="pg-madeby-points"><li>${tick}Free to make</li><li>${tick}Ready in 5 minutes</li><li>${tick}Works on every phone</li></ul></div>
+<div class="pg-madeby-cta"><a class="pg-madeby-btn" href="${SITE_URL}/tools/signup?${utm}" rel="noopener">Create my free brochure <span aria-hidden="true">→</span></a><a class="pg-madeby-more" href="${SITE_URL}/tools/digital-catalog/?${utm}" rel="noopener">See how it works</a></div>
+</div></div></aside>`;
 }
 
 export const sectionLabel = type => TYPE[type]?.label || type;

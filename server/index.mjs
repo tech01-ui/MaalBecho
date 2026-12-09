@@ -14,7 +14,8 @@ import { slugify, plainText } from '../build/lib/content.mjs';
 import { sanitizeBody, sanitizeBlock, sanitizeRich, wrapBlock, wrapFull, BlockError } from '../build/lib/htmlblock.mjs';
 import { normalizeSections, compileSections, compileStored, emptyNotes } from '../build/lib/sections.mjs';
 import { marked } from 'marked';
-import { esc } from '../build/templates.mjs';
+import * as T from '../build/templates.mjs';
+const { esc } = T;
 import { seedIfEmpty } from './seed.mjs';
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -346,8 +347,15 @@ app.use('/admin', admin);
 app.get('/admin', (req, res) => res.redirect('/admin/'));
 
 // ---------- Errors ----------
-app.use((req, res) => res.status(404).type('text').send('Not found'));
-app.use((err, req, res, _next) => { console.error(err); res.status(500).type('text').send('Something went wrong.'); });
+// Unknown addresses and errors: the site's error page for people, plain text for programs.
+const wantsPage = req => req.method === 'GET' && req.accepts(['html', 'json', 'text']) === 'html';
+app.use((req, res) => (wantsPage(req) ? notFound(req, res) : res.status(404).type('text').send('Not found')));
+app.use((err, req, res, _next) => {
+  console.error(err);
+  if (res.headersSent) return;
+  if (wantsPage(req)) return res.status(500).type('html').send(T.errorPage(500));
+  res.status(500).type('text').send('Something went wrong.');
+});
 
 seedIfEmpty();
 

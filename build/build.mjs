@@ -170,6 +170,9 @@ async function main() {
   write('sitemap-pages.json', JSON.stringify(sitemap, null, 2) + '\n');
   write('sitemap.xml', T.sitemap(sitemap));
   write('robots.txt', T.robots());
+  // error pages nginx shows for missing pages and when a service is down (deploy/nginx-blog.conf: error_page)
+  write('404.html', T.errorPage(404));
+  write('50x.html', T.errorPage(500));
 
   // Remove generated images no longer used.
   if (exists(GEN_DIR)) for (const f of fs.readdirSync(p(GEN_DIR))) {

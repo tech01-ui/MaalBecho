@@ -159,8 +159,27 @@ test('frame: logged-in pages get the left menu and the user icon; visitors get t
   assert.match(app, /<aside class="side"/); assert.match(app, /class="side-link on" aria-current="page"/); assert.match(app, />AS<\/span>/); assert.match(app, /<em class="badge-n">3<\/em>/); assert.doesNotMatch(app, /Maalbecho team/);
   assert.match(app, /action="\/tools\/logout"/); assert.match(app, /href="\/tools\/profile"/);
   assert.match(layout({ title: 'X', body: '', user: { ...user, role: 'admin', openReports: 2 }, csrf: 't', mode: 'app' }), /Maalbecho team[\s\S]*<em class="badge-n">2<\/em>/);
-  const site = layout({ title: 'X', body: '<p>hi</p>' }); assert.match(site, /<header class="sitehead">/); assert.match(site, /Start free/); assert.doesNotMatch(site, /<aside/);
-  assert.match(layout({ title: 'X', body: '<p>hi</p>', mode: 'app' }), /sitehead/); // no user: public frame, never an empty menu
+  const site = layout({ title: 'X', body: '<p>hi</p>' }); assert.match(site, /<header class="mbhead">/); assert.match(site, /href="\/tools\/signup">Sign up</); assert.doesNotMatch(site, /<aside/);
+  assert.match(layout({ title: 'X', body: '<p>hi</p>', mode: 'app' }), /class="mbhead"/); // no user: public frame, never an empty menu
+});
+
+test('header: the Digital Catalog pages use exactly the main site header (same links, buttons and menu button)', async () => {
+  const { siteHeader } = await import('../../build/templates.mjs');
+  const visitor = layout({ title: 'X', body: '' }), main = siteHeader();
+  assert.ok(visitor.includes(main), 'the same header markup as the main site');
+  for (const t of ['Who we help', 'Why Maalbecho', 'Case studies', 'Blog', 'Free Digital Brochure', 'Sign up', 'Discuss my business']) assert.ok(main.includes(t), t);
+  assert.match(main, /<button class="menu-btn"[^>]*aria-controls="navlinks"/);
+  const member = layout({ title: 'X', body: '', user: { name: 'A B', email: 'a@b.in' } });
+  const memberHead = member.slice(member.indexOf('<header'), member.indexOf('</header>'));
+  assert.match(memberHead, /<a class="btn secondary nav-signup" href="\/tools\/app">My page<\/a>/); assert.doesNotMatch(memberHead, />Sign up</);
+  assert.match(layout({ title: 'X', body: '', path: '/tools/digital-catalog/' }), /href="\/tools\/digital-catalog\/" aria-current="page">Free Digital Brochure/);
+});
+
+test('footer: the Digital Catalog pages use exactly the main site footer', async () => {
+  const { siteFooter } = await import('../../build/templates.mjs');
+  const f = siteFooter(), page = layout({ title: 'X', body: '' });
+  assert.ok(page.includes(f)); assert.doesNotMatch(page, /sitefoot/);
+  for (const t of ['Case studies', 'Blog', 'Free Digital Brochure', 'Sign up', 'Privacy Policy', 'Team Variance']) assert.ok(f.includes(t), t);
 });
 
 test('frame: user text is escaped in the icon menu', () => {
@@ -180,7 +199,7 @@ const sectionOf = (h, id) => h.slice(h.indexOf(`id="${id}"`), h.indexOf('</secti
 test('enquire: every "ask" button opens the pop-up form (and still links to the form on the page)', () => {
   const h = live(doc());
   assert.match(h, /<dialog class="pg-modal" id="pgenq" aria-labelledby="pgenq-title">/); assert.match(h, /name="_ft" value="tok"/); assert.match(h, /id="enq-product-m"/);
-  assert.match(h, /<form class="pg-form" method="post" action="\/manufacturers\/sharma-steel\/enquire" data-enquiry>/);
+  assert.match(h, /<form class="pg-form" method="post" action="\/company\/sharma-steel\/enquire" data-enquiry>/);
   const heroBtn = h.match(/<a class="pg-btn" (href="#contact"[^>]*)>Get a quote<\/a>/); assert.ok(heroBtn && /data-enquire/.test(heroBtn[1]), 'hero button');
   assert.equal((h.match(/class="pg-btn sm" href="#contact" data-product="[^"]+" data-enquire/g) || []).length, 3); // one per product card, each knows its product
   assert.match(h, /<a class="pg-btn sm" href="#contact" data-enquire data-track="enquire">Enquire<\/a>/); // header
@@ -242,43 +261,6 @@ test('text sections: heading and content sit side by side (no empty strip on the
   const withPhoto = html(d); assert.match(withPhoto, /<div class="pg-about has-img side-right">/); assert.doesNotMatch(withPhoto.slice(withPhoto.indexOf('id="about"'), withPhoto.indexOf('id="about"') + 400), /pg-split2/);
 });
 
-// ---------------------------------------------------------------- brochure: a section of its own, just above the footer
-test('brochure: its own section after all the others and right before the footer; not inside the contact section', () => {
-  const h = html(doc(), { brochure: true, formToken: 'tok' });
-  const i = h.indexOf('id="brochure"'), contact = h.indexOf('id="contact"'), footer = h.indexOf('<footer class="pg-foot">');
-  assert.ok(contact > 0 && i > contact && i < footer, 'after contact, before the footer');
-  const contactPart = h.slice(contact, i); assert.doesNotMatch(contactPart, /data-brochure/); // the contact section only has the enquiry form now
-  assert.equal(h.slice(i, footer).match(/<\/section>/g).length, 1); // nothing else between the brochure and the footer
-  const sec = h.slice(i, footer);
-  assert.match(sec, /<form class="pg-form" method="post" action="\/manufacturers\/sharma-steel\/brochure" data-brochure>/); assert.match(sec, /name="_ft" value="tok"/);
-  assert.match(sec, /Download our brochure<\/h2>/); assert.match(sec, /Product list with details[\s\S]*Our contact details[\s\S]*A QR code to this page/); assert.match(sec, /<svg class="pg-ic"[\s\S]*Download brochure \(PDF\)/);
-});
-
-test('brochure: the company can change the heading and the text; both are escaped', () => {
-  const d = doc(); const c = d.sections.find(s => s.type === 'contact').data; c.brochureTitle = 'Get the <b>catalogue</b>'; c.brochureText = 'All sizes & prices "inside"';
-  const sec = html(d, { brochure: true }).split('id="brochure"')[1];
-  assert.match(sec, /Get the &lt;b&gt;catalogue&lt;\/b&gt;<\/h2>/); assert.match(sec, /All sizes &amp; prices &quot;inside&quot;/); assert.doesNotMatch(sec.slice(0, 600), /<b>catalogue/);
-  const kept = normalizeDoc({ sections: [{ type: 'contact', data: { brochure: 'on', brochureTitle: 'T'.repeat(500), brochureText: 'x' } }] }, { companyId: C }).doc.sections[0].data;
-  assert.equal(kept.brochureTitle.length, 80);
-});
-
-test('brochure: the section is only there when it is offered (switch on, contact section on, products, Latin text)', () => {
-  assert.doesNotMatch(html(doc(), { brochure: false }), /id="brochure"/);
-  const hidden = doc(); hidden.sections.find(s => s.type === 'contact').hidden = true;
-  assert.doesNotMatch(html(hidden, { brochure: true }), /id="brochure"/); // no contact section: no brochure section either
-  assert.match(html(doc(), { brochure: true, preview: true }), /id="brochure"[\s\S]*<fieldset disabled>/); // the editor preview shows it, but it cannot send
-});
-
-test('brochure: the editor fields for its words only show while the brochure switch is on', async () => {
-  const { brochureAvailable } = await import('../brochure.mjs');
-  const f = TYPE.contact.fields; assert.deepEqual(f.find(x => x.name === 'brochureTitle').showIf, ['brochure', ['on']]); assert.deepEqual(f.find(x => x.name === 'brochureText').showIf, ['brochure', ['on']]);
-  const d = doc(); assert.equal(brochureAvailable(d), true); d.sections.find(s => s.type === 'contact').hidden = true; assert.equal(brochureAvailable(d), false);
-});
-
-test('brochure: the section follows the alternating background (it never has the same colour as the section before it)', () => {
-  const h = html(doc(), { brochure: true }), bgs = [...h.matchAll(/<section class="pg-sec[^"]*bg-(\w+)"/g)].map(m => m[1]);
-  assert.ok(bgs.length >= 4); for (let i = 1; i < bgs.length; i++) assert.notEqual(bgs[i], bgs[i - 1], bgs.join(','));
-});
 
 // ---------------------------------------------------------------- the company's own WhatsApp message
 test('whatsapp message: the default is "Hello <company>" on every WhatsApp button', () => {
@@ -317,4 +299,81 @@ test('whatsapp message: the field is in Company details and is built for the edi
 test('whatsapp message: a message with quotes or tags cannot break the page', () => {
   const d = doc(); d.profile.whatsapp = '+919876543210'; d.profile.whatsappMessage = '"><script>alert(1)</script>';
   const h = live(d); assert.doesNotMatch(h, /<script>alert/); assert.match(h, /text=%22%3E%3Cscript%3Ealert\(1\)%3C%2Fscript%3E/);
+});
+
+
+// ---------------------------------------------------------------- digital brochure: no PDF download, a "Made with Maalbecho" strip, up to 50 products
+test('page: no brochure download section, and the contact section has no brochure fields any more', () => {
+  const h = html(doc(), { formToken: 'x' });
+  assert.doesNotMatch(h, /id="brochure"|data-brochure|Download our brochure/);
+  assert.deepEqual(TYPE.contact.fields.map(f => f.name), ['title', 'text', 'button']);
+  const old = normalizeDoc({ sections: [{ type: 'contact', data: { title: 'T', brochure: 'on', brochureTitle: 'x' } }] }, { companyId: C }).doc.sections[0].data;
+  assert.equal(old.brochure, undefined); assert.equal(old.brochureTitle, undefined); // saved pages from before are cleaned
+});
+
+test('page: a "Made with Maalbecho" strip above the footer invites visitors to sign up (with the company in the link)', () => {
+  const h = html(doc());
+  const strip = h.slice(h.indexOf('<aside class="pg-madeby"'), h.indexOf('<footer class="pg-foot"'));
+  assert.match(strip, /<img src="\/assets\/brand\/maalbecho-box\.png"/); assert.match(strip, /maalbecho<i>\.<\/i>/); assert.match(strip, /Made with Maalbecho/); assert.match(strip, /digital brochure like this/);
+  assert.match(strip, /href="https:\/\/maalbecho\.com\/tools\/digital-catalog\/\?utm_source=company-page/);
+  assert.match(strip, /href="https:\/\/maalbecho\.com\/tools\/signup\?utm_source=company-page&amp;utm_medium=madeby&amp;utm_campaign=sharma-steel"/);
+  assert.ok(h.indexOf('</main>') < h.indexOf('class="pg-madeby"') && h.indexOf('class="pg-madeby"') < h.indexOf('<footer class="pg-foot"'));
+  assert.doesNotMatch(renderPage(doc(), { slug: '"><x' }), /utm_campaign="><x/); // the address is escaped
+});
+
+test('products: up to 50 can be saved; one product is enough to go online', async () => {
+  const { checklist } = await import('../sections.mjs');
+  const items = Array.from({ length: 60 }, (_, i) => ({ name: 'P' + i }));
+  const d = doc(); d.sections.find(s => s.type === 'products').data.items = items;
+  assert.equal(normalizeDoc(d, { companyId: C }).doc.sections.find(s => s.type === 'products').data.items.length, 50);
+  const one = doc(); one.sections.find(s => s.type === 'products').data.items = [{ name: 'Only one' }];
+  const c = checklist(one, { verified: true });
+  assert.equal(c.canDeploy, true); assert.equal(c.items.find(i => i.key === 'products').required, false);
+});
+
+test('page addresses: company pages are at /company/<name>/', () => {
+  const h = html(doc(), { formToken: 'x' });
+  assert.match(h, /action="\/company\/sharma-steel\/enquire"/); assert.match(h, /href="\/company\/assets\/page\.css/);
+  assert.doesNotMatch(h, /\/manufacturers\//);
+});
+
+test('not found: a centred message with two ways out; the footer stays at the bottom of the screen', async () => {
+  const V = await import('../views.mjs');
+  const h = V.pageNotFound();
+  assert.match(h, /<div class="state-wrap"><div class="state-card"><p class="state-code">404<\/p>/);
+  assert.match(h, /<h1>This page is not online<\/h1>/); assert.match(h, /href="\/tools\/signup">Make my free brochure/); assert.match(h, /href="\/">Go to Maalbecho/);
+  assert.match(h, /<meta name="robots" content="noindex,nofollow">/);
+  const css = (await import('node:fs')).readFileSync(new URL('../public/tools.css', import.meta.url), 'utf8');
+  assert.match(css, /\.site-body\{display:flex;flex-direction:column;min-height:100vh/); assert.match(css, /\.site-body>main\.page\{flex:1 0 auto/);
+  assert.match(V.message('This link does not work', 'Old link.', { link: ['/tools/app', 'Go'] }), /class="state-card"[\s\S]*href="\/tools\/app">Go</);
+});
+
+test('error pages: the static site, the blog and the Digital Catalog use the same centred card', async () => {
+  const T = await import('../../build/templates.mjs');
+  const V = await import('../views.mjs');
+  const site404 = T.errorPage(404), site500 = T.errorPage(500);
+  for (const h of [site404, site500]) { assert.match(h, /<body class="state-body">/); assert.match(h, /<div class="state-wrap"><div class="state-card">/); assert.match(h, /class="mbhead"/); assert.match(h, /class="mbfoot"/); assert.match(h, /noindex/); }
+  assert.match(site404, /state-code">404</); assert.match(site404, /href="\/">Go to the home page</);
+  assert.match(site500, /state-code">500</); assert.match(site500, /Something went wrong/);
+  assert.equal(T.notFound(), site404);
+  const cat = V.pageNotFound();
+  const card = h => h.slice(h.indexOf('<div class="state-wrap">'), h.indexOf('</div></div>', h.indexOf('<div class="state-wrap">')));
+  assert.ok(card(cat).startsWith('<div class="state-wrap"><div class="state-card"><p class="state-code">404</p><div class="state-icon search">'), 'same card markup in the catalog');
+  const fs = await import('node:fs');
+  for (const f of ['404.html', '50x.html']) assert.ok(fs.existsSync(new URL(`../../${f}`, import.meta.url)), f + ' is built for nginx');
+  assert.match(fs.readFileSync(new URL('../../deploy/nginx-blog.conf', import.meta.url), 'utf8'), /error_page 404 \/404\.html;[\s\S]*error_page 500 502 503 504 \/50x\.html;/);
+});
+
+test('built pages: the case studies and error pages have the same header and footer as the home page (run npm run build after template changes)', async () => {
+  const fs = await import('node:fs'), path = await import('node:path');
+  const root = new URL('../../', import.meta.url);
+  const { siteHeader, siteFooter } = await import('../../build/templates.mjs');
+  const files = ['index.html', 'privacy.html', '404.html', '50x.html', 'case-studies/index.html', ...fs.readdirSync(new URL('case-studies/', root), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => `case-studies/${d.name}/index.html`)];
+  const strip = h => h.replace(/ aria-current="page"/g, '').replace(/<span id="year">\d*<\/span>/, '<span id="year"></span>');
+  const head = strip(siteHeader()), foot = strip(siteFooter());
+  for (const f of files) {
+    const html = strip(fs.readFileSync(new URL(f, root), 'utf8'));
+    assert.ok(html.includes(head), `${f}: header is not the shared one. Run npm run build.`);
+    assert.ok(html.includes(foot), `${f}: footer is not the shared one. Run npm run build.`);
+  }
 });

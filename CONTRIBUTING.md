@@ -60,8 +60,8 @@ Then open a **Pull Request** to `main` on GitHub. Someone else looks at it and m
 2. **One task = one branch = one Pull Request.** Name it `yourname/what-it-does`, for example `anish/seo-tab`.
 3. **Pull before you start**, and again before you open the Pull Request (`git pull origin main`), so you work on the newest code.
 4. **Never commit secrets.** These must never be in git: `.env.catalog`, any password, API key, SMTP password or `SESSION_SECRET`. `.gitignore` already blocks `.env.catalog`, `data/` and `node_modules/`. Do not force-add them.
-5. **Do not commit files that the build makes.** GitHub makes them again on every deploy: `case-studies/**/index.html`, `assets/generated/`, `sitemap.xml`, `sitemap-pages.json`. If `npm run build` changed them on your computer, put them back:
-   `git checkout -- case-studies assets/generated sitemap.xml sitemap-pages.json`
+5. **Build pages must match the code.** Some pages are made by `npm run build` from `build/templates.mjs` and `content/`: `case-studies/**/index.html`, `404.html`, `50x.html`, `assets/generated/`, `sitemap.xml`, `sitemap-pages.json` (and the asset version in `index.html` / `privacy.html`).
+   If you change the header, footer, styles (`assets/css`), templates or a case study, **run `npm run build` and commit those pages together with your change**. Otherwise the pages on your computer (and in the Pull Request) still show the old design. GitHub also runs the build on every deploy, so nothing breaks if you forget, but it confuses anyone who opens the files locally.
 6. **Use `git add <file>`, not `git add .`**, so nothing extra (logs, test files, settings) slips in.
 7. **Write a clear commit message** in one line: what changed and why. Example: `Editor: keep unsaved changes when the login ends`.
 8. **Never use `git push --force` on `main`**, and never rewrite history that others already have.
@@ -107,9 +107,9 @@ The database tests use their own database `maalbecho_tools_test`. **It is delete
 
 - [ ] `git pull origin main` done, no conflicts
 - [ ] `npm test` passes (and the database tests, if you changed `catalog/`)
-- [ ] `npm run build` works
+- [ ] `npm run build` works, and the pages it changed are in the commit
 - [ ] Checked in the browser on phone size and computer size
-- [ ] No secrets, no `data/`, no build files in the commit (`git status` before `git commit`)
+- [ ] No secrets and no `data/` in the commit (`git status` before `git commit`)
 - [ ] Help guide and README updated if a screen, a step or a command changed
 - [ ] New database change = a **new** migration at the end
 

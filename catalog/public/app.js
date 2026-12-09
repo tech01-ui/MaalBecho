@@ -5,6 +5,16 @@
     var f = e.target.closest('form[data-confirm]');
     if (f && !window.confirm(f.getAttribute('data-confirm'))) e.preventDefault();
   });
+  // the site header's menu button (same behaviour as assets/js/site.js on the main site)
+  (function () {
+    var mb = document.querySelector('.mbhead .menu-btn'), nav = document.getElementById('navlinks');
+    if (!mb || !nav) return;
+    function setMenu(o) { nav.classList.toggle('open', o); mb.setAttribute('aria-expanded', o ? 'true' : 'false'); }
+    mb.addEventListener('click', function () { setMenu(!nav.classList.contains('open')); });
+    nav.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
+    document.addEventListener('click', function (e) { if (!e.target.closest('.mbhead')) setMenu(false); });
+  })();
   // drop-down menus (user icon, phone menu) close when you click elsewhere or press Escape
   document.addEventListener('click', function (e) {
     [].forEach.call(document.querySelectorAll('details.av[open], details.sitemenu[open]'), function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });

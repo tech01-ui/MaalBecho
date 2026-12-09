@@ -12,7 +12,7 @@ const { renderPublic, structuredData } = await import('../publicpage.mjs');
 const { renderPage } = await import('../render.mjs');
 const { ogImageFor } = await import('../og.mjs');
 
-const C = 7, url = 'https://maalbecho.com/manufacturers/rao-tubes/';
+const C = 7, url = 'https://maalbecho.com/company/rao-tubes/';
 const company = { id: C, name: 'Rao Tubes', slug: 'rao-tubes' };
 const make = (seo = {}, extra = {}) => {
   const d = buildDoc({ name: 'Rao Tubes', tagline: 'steel tubes', city: 'Pune', state: 'Maharashtra', phone: '+919876543210', email: 'a@b.in' }, { companyId: C });

@@ -19,7 +19,7 @@ const company = { id: C, name: 'Sharma Steel Works', slug: 'sharma-steel-works' 
 
 test('public page: search and share tags, canonical address, form token, no noindex', async () => {
   const html = await renderPublic({ company, doc: doc() });
-  assert.match(html, /<link rel="canonical" href="https:\/\/maalbecho\.com\/manufacturers\/sharma-steel-works\/">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/maalbecho\.com\/company\/sharma-steel-works\/">/);
   assert.match(html, /property="og:title" content="Sharma Steel Works, Pune, Maharashtra"/); assert.match(html, /name="twitter:card" content="summary_large_image"/);
   assert.match(html, /property="og:image" content="https:\/\/maalbecho\.com\/uploads\/tools\/9\/card-[a-f0-9]{10}\.png"/);
   assert.match(html, /name="_ft" value="\d+\.[a-f0-9]{64}"/); assert.doesNotMatch(html, /noindex/); assert.doesNotMatch(html, /<fieldset disabled>/);
@@ -27,7 +27,7 @@ test('public page: search and share tags, canonical address, form token, no noin
 });
 
 test('public page: structured data lists the company and its products', () => {
-  const ld = structuredData(doc(), 'https://maalbecho.com/manufacturers/sharma-steel-works/');
+  const ld = structuredData(doc(), 'https://maalbecho.com/company/sharma-steel-works/');
   const types = ld['@graph'].map(n => n['@type']);
   assert.deepEqual(types, ['Organization', 'WebPage', 'ItemList']);
   const org = ld['@graph'][0]; assert.equal(org.telephone, '+919876543210'); assert.equal(org.address.addressLocality, 'Pune'); assert.equal(org.address.addressCountry, 'IN');
@@ -68,7 +68,7 @@ test('share picture: long names are wrapped and cut', () => {
 
 test('sitemap: one entry per live page, with last change date, and safe text', () => {
   const xml = sitemapXml([{ slug: 'a-co', at: '2026-12-01 10:00:00' }, { slug: 'b&c', at: null }]);
-  assert.match(xml, /<loc>https:\/\/maalbecho\.com\/manufacturers\/a-co\/<\/loc><lastmod>2026-12-01<\/lastmod>/);
+  assert.match(xml, /<loc>https:\/\/maalbecho\.com\/company\/a-co\/<\/loc><lastmod>2026-12-01<\/lastmod>/);
   assert.match(xml, /b&amp;c/); assert.equal((xml.match(/<url>/g) || []).length, 5); // 2 live pages + the 3 Tools pages
   assert.match(xml, /<loc>https:\/\/maalbecho\.com\/tools\/<\/loc>/); assert.match(xml, /<loc>https:\/\/maalbecho\.com\/tools\/digital-catalog\/<\/loc>/);
   assert.equal((sitemapXml([]).match(/<url>/g) || []).length, 3); // no companies yet: only the Tools pages

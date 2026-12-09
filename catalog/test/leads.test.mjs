@@ -1,4 +1,4 @@
-// Tests that need no database: enquiry checks, CSV, brochure PDF, bots.
+// Tests that need no database: enquiry checks, CSV, bots.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +7,6 @@ import path from 'node:path';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-lead-'));
 const { validateLead, cleanSource, csvCell, leadsCsv, isBot, istTime, ago, RANGES } = await import('../leads.mjs');
-const { brochurePdf, brochureAvailable, pdfText } = await import('../brochure.mjs');
 const { buildDoc } = await import('../sections.mjs');
 const { renderPage } = await import('../render.mjs');
 
@@ -48,35 +47,6 @@ test('stats: robots are not counted', () => {
 
 const base = { name: 'Sharma Steel Works', tagline: 'steel pipes and fittings', city: 'Pune', state: 'Maharashtra', phone: '+919876543210', email: 'a@b.in', template: 'clean', accent: '#ed8136', lang: 'en',
   about: 'We make pipes.\n\nSince 1999.', products: [{ name: 'Round pipe', desc: 'Strong, light', image: '' }, { name: 'Flange', desc: 'Fits all sizes' }] };
-
-test('brochure: offered when text fits the PDF fonts; the rupee sign becomes Rs.', () => {
-  const d = buildDoc(base, { companyId: 3 }); assert.equal(brochureAvailable(d), true);
-  d.sections.find(s => s.type === 'products').data.items[0].price = '₹1,200 per piece'; assert.equal(brochureAvailable(d), true);
-  assert.equal(pdfText('₹1,200 – “good”'), 'Rs.1,200 - "good"');
-});
-
-test('brochure: not offered with other scripts, without products, or when switched off', () => {
-  assert.equal(brochureAvailable(buildDoc({ ...base, name: 'शर्मा स्टील' }, { companyId: 3 })), false);
-  assert.equal(brochureAvailable(buildDoc({ ...base, products: [] }, { companyId: 3 })), false);
-  const off = buildDoc(base, { companyId: 3 }); off.sections.find(s => s.type === 'contact').data.brochure = 'off'; assert.equal(brochureAvailable(off), false);
-});
-
-test('brochure: a real PDF with several pages when there are many products', async () => {
-  const many = { ...base, products: Array.from({ length: 11 }, (_, i) => ({ name: `Product number ${i + 1}`, desc: 'A short detail about this product that wraps onto more than one line of text.' })) };
-  const small = await brochurePdf({ company: { id: 3, slug: 'sharma-steel' }, doc: buildDoc(base, { companyId: 3 }) });
-  const big = await brochurePdf({ company: { id: 3, slug: 'sharma-steel' }, doc: buildDoc(many, { companyId: 3 }) });
-  assert.equal(small.subarray(0, 5).toString(), '%PDF-'); assert.ok(small.length > 3000);
-  const pages = b => (b.toString('latin1').match(/\/Type \/Page\b/g) || []).length;
-  assert.ok(pages(small) >= 2 && pages(big) > pages(small), `${pages(small)} / ${pages(big)} pages`);
-});
-
-test('page: the contact part shows the brochure form only when it is offered, and the public page counts visits through page.js', () => {
-  const d = buildDoc(base, { companyId: 3 });
-  const withIt = renderPage(d, { slug: 'sharma-steel' }, { brochure: true, formToken: 'x' }), without = renderPage(d, { slug: 'sharma-steel' }, { brochure: false, formToken: 'x' });
-  assert.match(withIt, /data-brochure/); assert.match(withIt, /\/manufacturers\/sharma-steel\/brochure/); assert.doesNotMatch(without, /data-brochure/);
-  assert.match(withIt, /data-enquiry/); assert.match(withIt, /<body class="t-clean" data-slug="sharma-steel"/);
-  assert.doesNotMatch(renderPage(d, { slug: 'sharma-steel' }, { preview: true }), /data-slug/); // the editor preview is never counted
-});
 
 test('relative time: just now, minutes, hours, yesterday, days; older dates are left to the caller', () => {
   const now = Date.parse('2026-12-07T12:00:00Z'), at = secondsAgo => new Date(now - secondsAgo * 1000).toISOString().replace('T', ' ').slice(0, 19);

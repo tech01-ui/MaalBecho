@@ -112,7 +112,7 @@ test('renderer: switched-off sections are not drawn; an empty page says so', () 
 
 test('renderer: the public page is indexable and has a canonical link', () => {
   const html = renderPage(buildDoc(setup, { companyId: C }), { slug: 'sharma-steel' }, {});
-  assert.match(html, /rel="canonical" href="https:\/\/maalbecho\.com\/manufacturers\/sharma-steel\/"/); assert.doesNotMatch(html, /noindex/);
+  assert.match(html, /rel="canonical" href="https:\/\/maalbecho\.com\/company\/sharma-steel\/"/); assert.doesNotMatch(html, /noindex/);
 });
 
 test('example text: a switched-on section with example text blocks going online; your own words or switching it off fix it', async () => {

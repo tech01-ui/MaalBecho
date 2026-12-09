@@ -7,7 +7,7 @@ This project is the website **maalbecho.com**. It has four parts:
 | Static site | Home page, privacy page, landing page `/lp/`, case studies | `index.html`, `privacy.html`, `lp/`, `case-studies/` | plain files |
 | Build script | Makes the case-study pages, sitemap and images from Markdown | `build/`, `content/` | `npm run build` |
 | Blog service | Public blog `/blog/` and blog admin `/admin/` (SQLite database) | `server/` | http://127.0.0.1:3100 |
-| **Digital Catalog service** | Free tool: companies sign up, build a page, get enquiries (`/tools/`, `/manufacturers/`, MySQL database) | `catalog/` | http://127.0.0.1:3200 |
+| **Digital Catalog service** | Free tool: companies sign up, build a page, get enquiries (`/tools/`, `/company/`, MySQL database) | `catalog/` | http://127.0.0.1:3200 |
 
 In production, nginx sends each address to the right service. On your computer you open each service on its own port.
 
@@ -104,7 +104,7 @@ Open **http://127.0.0.1:3200/tools/**
 | `/tools/share` | Share links and QR code |
 | `/tools/help` | Help guide in simple English (public; admins also see a team section). Text lives in `catalog/guide.mjs` |
 | `/tools/admin` | Admin panel (admins only) |
-| `/manufacturers/<company>/` | A company's public page |
+| `/company/<company>/` | A company's public page |
 
 **Try the whole flow**
 1. Open `/tools/signup` and create an account.
@@ -165,7 +165,7 @@ catalog/                           Digital Catalog service (Express + MySQL)
   auth.mjs, security.mjs           Accounts, sessions, passwords, tokens
   sections.mjs                     What a company page is made of
   render.mjs, publicpage.mjs       Draws the page, search and share tags
-  leads.mjs, brochure.mjs, og.mjs  Enquiries, PDF brochure, share picture
+  leads.mjs, og.mjs                Enquiries, share picture
   admin.mjs                        Admin panel actions
   views.mjs, shell.mjs             Screens of the tool and the frame around them (left menu, header, user icon)
   color.mjs, avatar.mjs            Brand colour helpers, initials for the user icon
@@ -204,7 +204,6 @@ data/                              Local databases and uploads (not in git)
 | "Logins reset on every restart" warning | `SESSION_SECRET` is missing or shorter than 32 characters. |
 | "Address already in use" | Another program uses port 3200 (or 3100). Close it, or set `CATALOG_PORT` / `PORT`. |
 | Styles or images missing on a tool page | Open the page through the service address (`127.0.0.1:3200`), not as a file. |
-| The brochure form is missing on a company page | The brochure is made only when all text is in Latin letters, there is at least one product, and it is switched on in the contact section. |
 
 ---
 

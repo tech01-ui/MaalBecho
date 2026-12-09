@@ -5,7 +5,7 @@
 export const GUIDE = [
   { id: 'start', title: 'Start here', intro: 'What the Digital Catalog is, and what you need before you begin.', html: `
 <p>The Digital Catalog makes <b>one web page for your company</b>. Buyers open it, see your products, and call you, message you on WhatsApp or send you an enquiry. It is free.</p>
-<p>Your page address will look like this: <b>maalbecho.com/manufacturers/your-company/</b></p>
+<p>Your page address will look like this: <b>maalbecho.com/company/your-company/</b></p>
 <h3>The 6 steps</h3>
 <ol class="doc-steps">
   <li><b>Sign up</b> and confirm your email.</li>
@@ -31,7 +31,7 @@ export const GUIDE = [
   { id: 'signup', title: 'Step 1: Sign up', intro: 'Make your account and confirm your email.', html: `
 <ol class="doc-steps">
   <li>Open <a href="/tools/signup">the sign up page</a>.</li>
-  <li>Fill in only 5 things: your name, mobile number, email, company name and a password.</li>
+  <li>Fill in only 4 things: your name, mobile number, email and a password. Your company name comes in the next step.</li>
   <li>Choose a password with <b>at least 8 letters or numbers</b>. Press <b>Show</b> to see what you typed.</li>
   <li>Tick the box to agree to the <a href="/tools/terms">Rules</a> and the <a href="/privacy.html">Privacy Policy</a>. Press <b>Create my page</b>.</li>
   <li>The quick setup opens by itself. (Step 2 below.)</li>
@@ -39,7 +39,7 @@ export const GUIDE = [
 </ol>
 <div class="doc-tip">If something is wrong, a red message shows <b>right under that box</b>. Fix it and press <b>Create my page</b> again. If you already have an account, the message gives you a <b>Log in</b> link.</div>
 <div class="doc-note"><b>Why confirm the email?</b> You can edit your page without it, but you can only <b>Deploy</b> after you confirm. If the email does not come, look in your Spam and Promotions folders. Press <b>Send the link again</b> on the <a href="/tools/app">My page</a> screen or in the editor's <b>% ready</b> list. Typed the wrong email? Change it on your <a href="/tools/profile">Profile</a>.</div>
-<div class="doc-note"><b>Your page address is made from your company name</b> (for example <i>sharma-steel-works</i>). If another company already has that name, we add a number. If your company name is in Hindi, Gujarati or another script, we make a short English address for you (for example <i>company-3f2a</i>). You cannot change the address later in this version, so check the spelling of your company name.</div>
+<div class="doc-note"><b>Your page address is made from your company name</b> when you finish the quick setup (for example <i>maalbecho.com/company/sharma-steel-works/</i>). If another company already has that name, we add a number. If your company name is in Hindi, Gujarati or another script, we make a short English address for you (for example <i>company-3f2a</i>). You cannot change the address later in this version, so check the spelling of your company name.</div>
 <p>Forgot your password? On the <a href="/tools/login">log in page</a>, press <b>Forgot your password?</b> and we will email you a link.</p>` },
 
   { id: 'setup', title: 'Step 2: Quick setup', intro: 'Four short screens. They build your first page.', html: `
@@ -47,7 +47,7 @@ export const GUIDE = [
 <div class="doc-tip"><b>Nothing is lost.</b> If you refresh the page or your internet stops, your answers stay filled in (in the same browser tab).</div>
 <h3>Screen 1: About your company</h3>
 <table class="doc-table"><tbody>
-<tr><th>Company name</th><td>Already filled in. Change it if it is not right.</td></tr>
+<tr><th>Company name</th><td>Needed. Your page address is made from it (you can change the address later under <b>Share</b>).</td></tr>
 <tr><th>What does your company do?</th><td>Optional. Choose the closest kind of work. We then show you ideas for the next line.</td></tr>
 <tr><th>What do you make or sell?</th><td>One short line. It becomes the big headline of your page. Example: <i>Steel pipes and fittings for builders.</i> Tap an idea to fill it in, then change it.</td></tr>
 <tr><th>City and State</th><td>Shown in the top banner, the footer and on Google.</td></tr>
@@ -133,7 +133,7 @@ export const GUIDE = [
   <li><b>Button text:</b> change <i>Enquire</i> to <i>Get price</i> or any word you like.</li>
   <li><b>Products in a row:</b> 2, 3 or 4 on a computer. Phones always show 1 or 2.</li>
   <li><b>Photo shape:</b> <b>Wide</b> or <b>Square</b>. Use photos of the same shape for a neat look.</li>
-  <li>You can add up to 24 products.</li>
+  <li>You can add up to 50 products. One product is enough to put your page online.</li>
 </ul>
 
 <h3 id="sec-why">Why choose us</h3>
@@ -159,7 +159,6 @@ export const GUIDE = [
 <ul>
   <li><b>Heading</b> and <b>Short text above the form</b>: your own words.</li>
   <li><b>Form button text:</b> the words on the Send button.</li>
-  <li><b>Offer a brochure (PDF) to download:</b> choose <b>Yes</b> and a <b>Download our brochure</b> section appears just above the footer. See <a href="#brochure">Brochure</a>.</li>
 </ul>
 <div class="doc-note"><b>What if I switch the Contact section off?</b> Then there is no form. The <i>Get a quote</i> and <i>Enquire</i> buttons open WhatsApp (or a phone call) instead, so a button never does nothing. We do not ask you for an enquiry email in this case.</div>` },
 
@@ -190,7 +189,7 @@ export const GUIDE = [
 <p>Choose one of the 6 ready colours, <b>or use your own brand colour</b>: press the colour box and pick a colour, or type a colour code like <b>#1d5fa8</b>. The colour is used for buttons, icons and small highlights. We make the words on buttons white or dark by themselves, so they are always easy to read.</p>
 <h3>Language of your page</h3>
 <p>You can write your page in <b>any language</b>, for example Hindi, Gujarati or Tamil. This setting only helps phones and Google read your page correctly. We do not translate your words.</p>
-<div class="doc-note"><b>Brochure and Hindi:</b> the PDF brochure can only be made when the page words use English letters. If your page is in Hindi or another script, the brochure section is not shown.</div>` },
+` },
 
   { id: 'seo', title: 'The Search and share tab', intro: 'What people see on Google and when you share the link.', html: `
 <p>At the top you see your <b>Search score</b> (0 to 100) and a short list of checks. Every check that is not done tells you what to do. Under it you see <b>how your page can look on Google</b>. It changes while you type.</p>
@@ -252,15 +251,7 @@ export const GUIDE = [
   <li>The QR code changes with the address. <b>Print the new QR code</b>.</li>
   <li>Some words are kept by Maalbecho (like <i>admin</i> or <i>tools</i>), and an address used by another company cannot be taken. We then suggest a free one.</li>
 </ul>
-<h3 id="brochure">Brochure (PDF)</h3>
-<p>If you chose <b>Yes</b> for <i>Offer a brochure</i> in the Contact section, your page has a <b>Download our brochure</b> section just above the footer.</p>
-<ol class="doc-steps">
-  <li>The buyer types their name and phone number.</li>
-  <li>A PDF downloads at once. It has your cover, story, products and contact details, with a QR code.</li>
-  <li><b>You get the buyer as a new enquiry.</b></li>
-</ol>
-<p>You can change the section heading and text in the Contact section. To see your own brochure, open <b>Share</b> and press <b>See my brochure</b>.</p>
-<div class="doc-note">The brochure needs: the Contact section on, the brochure switch on <b>Yes</b>, at least one product, and page words in English letters.</div>
+<div class="doc-tip"><b>At the bottom of every page</b> there is a small <b>Made with Maalbecho</b> strip. It invites visitors to make their own free digital brochure.</div>
 <h3>Ideas to get more visitors</h3>
 <ul>
   <li>Put the link in your WhatsApp status, your email signature and your LinkedIn page.</li>
@@ -286,7 +277,7 @@ export const GUIDE = [
 </ul>
 <div class="doc-tip"><b>Answer fast.</b> A buyer who gets an answer in one hour is much more likely to buy than one who waits a day.</div>
 <h3>Your numbers</h3>
-<p>On <a href="/tools/app">My page</a> you see the last 30 days: <b>visits</b>, <b>call and WhatsApp taps</b>, <b>enquiries</b> and <b>brochure downloads</b>. You also see <b>where visitors came from</b> (for example whatsapp or linkedin). Robots and search engines are not counted.</p>` },
+<p>On <a href="/tools/app">My page</a> you see the last 30 days: <b>visits</b>, <b>call and WhatsApp taps</b>, and <b>enquiries</b>. You also see <b>where visitors came from</b> (for example whatsapp or linkedin). Robots and search engines are not counted.</p>` },
 
   { id: 'account', title: 'Your account', intro: 'Profile, email and password.', html: `
 <p>Open <a href="/tools/profile">Profile</a> from the left menu or from your round icon at the top right.</p>
@@ -320,8 +311,6 @@ export const GUIDE = [
 <p>Changes are saved as a draft. Press <b>Update live page</b> and then <b>Deploy now</b>.</p>
 <h3>I made a mistake</h3>
 <p>If you have not put it online yet, change it back in the editor. If your live page is fine and your draft is wrong, press <b>Discard changes</b>.</p>
-<h3>The brochure section is missing</h3>
-<p>Check four things: the Contact section is on, <i>Offer a brochure</i> is <b>Yes</b>, you have at least one product, and your page words use English letters.</p>
 <h3>A button on my page does nothing</h3>
 <p>With the Contact section on, the buttons open the enquiry form. With it off, they open WhatsApp or a call. If you have neither a WhatsApp number nor a phone number, add one in <b>Company details</b>.</p>
 <h3>My page says Stopped</h3>

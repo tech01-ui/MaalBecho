@@ -35,10 +35,15 @@ ${jsonld.map(o => `<script type="application/ld+json">${json(o)}</script>`).join
 </head>`;
 }
 
+/** The site header, the same on every page: the static pages, the blog, the case studies and the Digital Catalog (catalog/shell.mjs).
+ *  account: { href, label } replaces the Sign up button for someone who is logged in to the Digital Catalog. */
+export const siteHeader = ({ active = '', account = null } = {}) => `<header class="mbhead"><div class="wrap nav"><a class="brand" href="/" aria-label="${NAME} home"><img class="brand-mark" src="/assets/brand/maalbecho-box.png" alt="" width="200" height="149"><div class="brand-text"><div class="logo">maalbecho<span>.</span></div><small>Factory se market tak</small></div></a><button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navlinks"><span></span><span></span><span></span></button><nav class="navlinks" id="navlinks" aria-label="Main navigation"><a href="/#who">Who we help</a><a href="/#approach">Why ${NAME}</a><a href="/case-studies/"${active === 'cases' ? ' aria-current="page"' : ''}>Case studies</a><a href="/blog/"${active === 'blog' ? ' aria-current="page"' : ''}>Blog</a><a href="/tools/digital-catalog/"${active === 'tools' ? ' aria-current="page"' : ''}>Free Digital Brochure</a>${account ? `<a class="btn secondary nav-signup" href="${esc(account.href)}">${esc(account.label)}</a>` : '<a class="btn secondary nav-signup" href="/tools/signup">Sign up</a>'}<a class="btn" href="/#enquire">Discuss my business ↗</a></nav></div></header>`;
 const header = active => `<a class="skip" href="#main">Skip to content</a>
-<header><div class="wrap nav"><a class="brand" href="/" aria-label="${NAME} home"><img class="brand-mark" src="/assets/brand/maalbecho-box.png" alt="" width="200" height="149"><div class="brand-text"><div class="logo">maalbecho<span>.</span></div><small>Factory se market tak</small></div></a><button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="navlinks"><span></span><span></span><span></span></button><nav class="navlinks" id="navlinks" aria-label="Main navigation"><a href="/#who">Who we help</a><a href="/#approach">Why ${NAME}</a><a href="/case-studies/"${active === 'cases' ? ' aria-current="page"' : ''}>Case studies</a><a href="/blog/"${active === 'blog' ? ' aria-current="page"' : ''}>Blog</a><a href="/tools/"${active === 'tools' ? ' aria-current="page"' : ''}>Free tools</a><a class="btn" href="/#enquire">Discuss my business ↗</a></nav></div></header>`;
+${siteHeader({ active })}`;
 
-const footer = `<footer><div class="wrap footergrid"><div><div class="logo" style="color:white">maalbecho<span>.</span></div><p>Your growth, our engine.</p><p>Sales growth for manufacturers, distributors &amp; wholesalers.</p></div><div><ul class="footerlinks"><li><a href="/case-studies/">Case studies</a></li><li><a href="/blog/">Blog</a></li><li><a href="/tools/">Free tools</a></li><li><a href="/privacy.html">Privacy Policy</a></li></ul><p>© <span id="year">${new Date().getFullYear()}</span> ${NAME} · A <a href="https://www.teamvariance.com/">Team Variance</a> company</p></div></div></footer>
+/** The site footer, the same on every page: the static pages, the blog, the case studies and the Digital Catalog (catalog/shell.mjs). */
+export const siteFooter = () => `<footer class="mbfoot"><div class="wrap footergrid"><div><div class="logo" style="color:white">maalbecho<span>.</span></div><p>Your growth, our engine.</p><p>Sales growth for manufacturers, distributors &amp; wholesalers.</p></div><div><ul class="footerlinks"><li><a href="/case-studies/">Case studies</a></li><li><a href="/blog/">Blog</a></li><li><a href="/tools/digital-catalog/">Free Digital Brochure</a></li><li><a href="/tools/signup">Sign up</a></li><li><a href="/privacy.html">Privacy Policy</a></li></ul><p>© <span id="year">${new Date().getFullYear()}</span> ${NAME} · A <a href="https://www.teamvariance.com/">Team Variance</a> company</p></div></div></footer>`;
+const footer = `${siteFooter()}
 <div class="mobile-cta"><a class="btn" href="/#enquire">Discuss my business ↗</a></div>`;
 
 export function page({ active, h, body, scripts = '', bodyClass = '' }) {
@@ -116,12 +121,35 @@ export function feed(posts) {
 `;
 }
 
-export function notFound() {
-  const h = head({ title: 'Page not found', description: 'This page could not be found.', path: '/404', robots: 'noindex' });
-  const body = `<section class="page-head"><div class="wrap"><div class="eyebrow">Error 404</div><h1>We could not find that page.</h1><p class="lead">It may have moved or been removed. Try the <a href="/blog/">blog</a>, our <a href="/case-studies/">case studies</a> or the <a href="/">home page</a>.</p></div></section>`;
-  return page({ active: '', h, body });
+// ---------- Error and message pages: one card, the same on the static site, the blog and the Digital Catalog ----------
+const STATE_ICONS = {
+  search: '<svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="21" cy="21" r="12"/><path d="M30 30l9 9"/><path d="M17 18h8M17 24h5"/></svg>',
+  info: '<svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="24" r="17"/><path d="M24 22v11M24 15.5v.5"/></svg>',
+  ok: '<svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="17"/><path d="M16.5 24.5l5 5 10-11"/></svg>',
+  tools: '<svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M29 9a8 8 0 00-9.5 10.6L9 30.1a3.5 3.5 0 105 5l10.5-10.5A8 8 0 0035 15l-5 5-4.5-1.5L24 14l5-5z"/></svg>',
+  lock: '<svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="12" y="21" width="24" height="17" rx="3"/><path d="M17 21v-5a7 7 0 0114 0v5"/></svg>',
+};
+/** The card in the middle of an error or message page. actions: [[href, label, primary?], ...] */
+export const stateCard = ({ code = '', icon = 'info', title, text, actions = [] }) => `<div class="state-wrap"><div class="state-card">${code ? `<p class="state-code">${esc(code)}</p>` : ''}<div class="state-icon ${esc(icon)}">${STATE_ICONS[icon] || STATE_ICONS.info}</div>
+<h1>${esc(title)}</h1><p class="state-text">${esc(text)}</p>
+${actions.length ? `<div class="state-actions">${actions.map(([href, label, primary]) => `<a class="btn${primary ? '' : ' secondary'}" href="${esc(href)}">${esc(label)}</a>`).join('')}</div>` : ''}</div></div>`;
+
+/** Ready-made error pages for the static site and the blog (same words as the Digital Catalog's). */
+export const ERRORS = {
+  404: { code: '404', icon: 'search', title: 'Page not found', text: 'We could not find this page. The link may be old or typed wrong.', actions: [['/blog/', 'Read our blog', false], ['/', 'Go to the home page', true]] },
+  403: { code: '403', icon: 'lock', title: 'You cannot open this page', text: 'This page is private. If you think you should see it, log in or ask the Maalbecho team.', actions: [['/', 'Go to the home page', true]] },
+  500: { code: '500', icon: 'tools', title: 'Something went wrong', text: 'Sorry, this page could not load right now. Please try again in a minute.', actions: [['/', 'Go to the home page', true]] },
+  503: { code: '503', icon: 'tools', title: 'We will be back soon', text: 'Maalbecho is being updated. Please try again in a few minutes.', actions: [['/', 'Go to the home page', true]] },
+};
+export function errorPage(status = 404) {
+  const e = ERRORS[status] || ERRORS[500];
+  const h = head({ title: e.title, description: e.text, path: `/${status}`, robots: 'noindex' });
+  return page({ active: '', h, body: stateCard(e), bodyClass: 'state-body' });
 }
 
+export function notFound() {
+  return errorPage(404);
+}
 // ---------- Case studies ----------
 function caseCard(cs) {
   return `<article class="card case-card"><div class="ph">${cs.cardImg}</div><div class="body"><ul class="tags">${cs.services.slice(0, 3).map(x => `<li><span>${esc(x)}</span></li>`).join('')}</ul><h2><a href="${cs.url}" data-case="${cs.slug}">${esc(cs.title)}</a></h2><h4>${esc(cs.industry)}</h4><p>${esc(trim(cs.summary, 150))}</p><span class="text-link" aria-hidden="true">Read case study →</span></div></article>`;
@@ -195,6 +223,6 @@ Disallow: /tools/catalog/app/
 Disallow: /tools/catalog/admin/
 
 Sitemap: ${SITE}/sitemap.xml
-Sitemap: ${SITE}/manufacturers/sitemap.xml
+Sitemap: ${SITE}/company/sitemap.xml
 `;
 }
