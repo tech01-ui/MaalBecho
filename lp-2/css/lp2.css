@@ -3,7 +3,7 @@
    Palette: cool white + navy (the main site's navy), blue for actions, orange kept as a small accent.
    Text colors are chosen to meet WCAG AA contrast on their backgrounds. */
 
-html{scroll-behavior:smooth;scroll-padding-top:84px}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
 .lp2{
@@ -61,30 +61,15 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
 .lp2 .on-dark .btn.pri{background:var(--or);color:var(--ink);box-shadow:0 14px 28px -14px rgba(255,138,76,.7)}
 .lp2 .on-dark .btn.pri:hover{background:#F59A57;color:var(--ink)}
 
-/* ---------- header ---------- */
-.lp2 .hdr{position:sticky;top:0;z-index:50;background:rgba(243,239,230,.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--ink)}
-.lp2 .hdr-in{display:flex;align-items:center;gap:16px;min-height:68px}
-.lp2 .logo{font-family:var(--d);font-weight:900;font-stretch:115%;font-size:clamp(20px,4.5vw,23px);letter-spacing:-.02em;text-decoration:none;color:var(--ink)}
+/* ---------- header (same as /lp/: logo left, one dark pill on the right) ---------- */
+.lp2 .hdr{position:sticky;top:0;z-index:50;background:rgba(243,239,230,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--ink)}
+.lp2 .hdr .wrap{padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.lp2 .logo{font-family:var(--d);font-weight:900;font-stretch:115%;font-size:clamp(18px,4.5vw,22px);letter-spacing:-.02em;text-decoration:none;color:var(--ink)}
 .lp2 .logo span{color:var(--or)}
-.lp2 .nav{display:flex;align-items:center;gap:4px;margin-left:auto}
-.lp2 .nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;font-weight:500;font-size:15px;text-decoration:none;transition:background .2s,color .2s}
-.lp2 .nav a:hover{background:var(--sky);color:var(--or-t)}
-.lp2 .nav a.nav-cta{background:var(--blue);color:#fff;margin-left:10px;padding:0 20px;font-weight:600}
-.lp2 .nav a.nav-cta:hover{background:var(--blue-h);color:#fff}
-.lp2 .menu-btn{display:none;margin-left:auto;width:46px;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;position:relative;padding:0}
-.lp2 .menu-btn i{position:absolute;left:12px;right:12px;height:2px;background:var(--ink);border-radius:2px;transition:transform .3s var(--ease),opacity .2s}
-.lp2 .menu-btn i:nth-child(1){top:15px}.lp2 .menu-btn i:nth-child(2){top:22px}.lp2 .menu-btn i:nth-child(3){top:29px}
-.lp2 .hdr.open .menu-btn i:nth-child(1){transform:translateY(7px) rotate(45deg)}
-.lp2 .hdr.open .menu-btn i:nth-child(2){opacity:0}
-.lp2 .hdr.open .menu-btn i:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
-@media (max-width:899px){
-  .js .lp2 .menu-btn{display:block}
-  .js .lp2 .nav{position:absolute;left:0;right:0;top:100%;flex-direction:column;align-items:stretch;gap:2px;margin:0;padding:10px 20px 22px;background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 24px 40px -24px rgba(22,20,15,.3);opacity:0;visibility:hidden;transform:translateY(-10px);transition:opacity .25s,transform .35s var(--ease),visibility .35s}
-  .js .lp2 .hdr.open .nav{opacity:1;visibility:visible;transform:none}
-  .js .lp2 .nav a{min-height:50px;font-size:17px;border-bottom:1px solid var(--line);border-radius:0;padding:0 4px}
-  .js .lp2 .nav a.nav-cta{margin:14px 0 0;justify-content:center;border-radius:999px;border-bottom:0}
-  .lp2 .nav{flex-wrap:wrap;justify-content:flex-end}
-}
+.lp2 .hdr nav{display:flex;align-items:center;gap:clamp(6px,2vw,12px);font-size:14px}
+.lp2 .hdr nav a{text-decoration:none;font-weight:600;padding:10px 4px;white-space:nowrap}
+.lp2 .hdr nav a.pill{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;transition:background .25s,color .25s}
+.lp2 .hdr nav a.pill:hover{background:var(--or);color:#fff}
 
 /* ---------- motion primitives ---------- */
 @keyframes lp2-rise{from{opacity:0;transform:translateY(26px)}}
@@ -188,6 +173,15 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
   .lp2 .svc-cta{margin-top:auto;min-height:36px}
 }
 @media (min-width:1081px) and (max-width:1250px) and (hover:hover){.lp2 .svc-grid{--bh:200px}}
+/* Phones, tablets and anything without hover: compact cards - short picture, a three-line teaser ending in "…", no tag list */
+@media (max-width:1080px),(hover:none){
+  .lp2 .svc-media img{aspect-ratio:16/9}
+  .lp2 .svc-body{gap:8px;padding-top:38px;padding-bottom:16px}
+  .lp2 .svc h3{font-size:17px;line-height:1.25}
+  .lp2 .svc-more p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;font-size:14.5px;line-height:1.55}
+  .lp2 .svc-more .caps{display:none}
+  .lp2 .svc-cta{min-height:40px}
+}
 @media (max-width:1080px){.lp2 .svc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lp2 .svc-grid .reveal:nth-child(n){--dl:0s}.lp2 .svc-grid .reveal:nth-child(2n){--dl:.08s}}
 @media (max-width:640px){.lp2 .svc-grid{grid-template-columns:minmax(0,1fr)}.lp2 .svc-grid .reveal:nth-child(n){--dl:0s}}
 
@@ -274,6 +268,9 @@ html{scroll-behavior:smooth;scroll-padding-top:84px}
   .lp2{padding-bottom:84px}
   .lp2 .sticky-cta{display:flex;position:fixed;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;box-shadow:0 10px 28px rgba(22,20,15,.35);transform:translateY(140%);opacity:0;visibility:hidden;transition:transform .5s var(--ease),opacity .4s,visibility .5s}
   .lp2 .sticky-cta.show{transform:none;opacity:1;visibility:visible}
+  /* same size and colour as the /lp/ sticky button */
+  .lp2 .btn.sticky-cta{min-height:58px;background:#D9480F;color:#fff;font-size:16px}
+  .lp2 .btn.sticky-cta:hover{background:#B83A08}
 }
 
 /* ---------- reduced motion ---------- */
