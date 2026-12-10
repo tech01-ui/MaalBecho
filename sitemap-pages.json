@@ -1,12 +1,12 @@
 [
   {
     "loc": "/",
-    "lastmod": "2026-12-09",
+    "lastmod": "2026-12-10",
     "priority": "1.0"
   },
   {
     "loc": "/privacy.html",
-    "lastmod": "2026-12-09",
+    "lastmod": "2026-12-10",
     "priority": "0.2"
   },
   {
@@ -16,22 +16,22 @@
   },
   {
     "loc": "/case-studies/",
-    "lastmod": "2026-12-09",
+    "lastmod": "2026-12-10",
     "priority": "0.8"
   },
   {
     "loc": "/case-studies/xyz-digital/",
-    "lastmod": "2026-12-09",
+    "lastmod": "2026-12-10",
     "priority": "0.7"
   },
   {
     "loc": "/case-studies/tom-miller/",
-    "lastmod": "2026-12-09",
+    "lastmod": "2026-12-10",
     "priority": "0.7"
   },
   {
     "loc": "/case-studies/multybyte/",
-    "lastmod": "2026-12-09",
+    "lastmod": "2026-12-10",
     "priority": "0.7"
   }
 ]
