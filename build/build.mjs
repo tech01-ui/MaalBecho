@@ -152,6 +152,7 @@ async function main() {
   const sitemap = [
     { loc: '/', lastmod: gitDate('index.html') || today, priority: '1.0' },
     { loc: '/privacy.html', lastmod: gitDate('privacy.html') || today, priority: '0.2' },
+    { loc: '/lp-2/', lastmod: gitDate('lp-2/index.html') || today, priority: '0.8' },
   ];
 
   for (const cs of cases) cs.cardImg = await imgTag(cs.cover, cs.coverAlt, { sizes: '(max-width: 850px) 100vw, 360px' });

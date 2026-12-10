@@ -96,3 +96,26 @@
   window.addEventListener('resize', upd);
   upd();
 })();
+
+// Running strip of project names: repeat the list to fill the row, CSS scrolls exactly one set.
+(function () {
+  'use strict';
+  var row = document.querySelector('.strip .marquee');
+  if (!row || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  var track = row.querySelector('.marquee-track');
+  var build = function () {
+    [].slice.call(track.querySelectorAll('[data-clone]')).forEach(function (n) { n.remove(); });
+    row.classList.add('js');
+    var items = [].slice.call(track.children);
+    var set = track.scrollWidth;
+    var copies = Math.max(1, Math.ceil(row.clientWidth * 2 / set));
+    for (var c = 0; c < copies; c++) items.forEach(function (li) {
+      var k = li.cloneNode(true); k.setAttribute('aria-hidden', 'true'); k.setAttribute('data-clone', ''); track.appendChild(k);
+    });
+    track.style.setProperty('--shift', set + 'px');
+    track.style.setProperty('--dur', Math.max(20, Math.round(set / 40)) + 's');
+  };
+  build();
+  var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(build, 200); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(build);
+})();
