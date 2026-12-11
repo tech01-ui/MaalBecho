@@ -80,11 +80,14 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}
 
 /* ---------- hero ---------- */
 .lp2 .hero{position:relative;overflow:hidden;isolation:isolate;background:var(--bg)}
-.lp2 .hero-bg{position:absolute;inset:0;z-index:-1;background:var(--bg)}
-.lp2 .hero-video{display:block;width:100%;height:100%;object-fit:cover;object-position:50% center}
-.lp2 .hero-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(243,239,230,.97) 0%,rgba(243,239,230,.92) 38%,rgba(243,239,230,.6) 64%,rgba(243,239,230,.28) 100%)}
-.lp2 .hero-grid{display:block;max-width:1200px;padding-top:clamp(56px,8vw,112px);padding-bottom:clamp(64px,9vw,120px)}
+.lp2 .hero-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:36px;align-items:center;max-width:1200px;padding-top:clamp(40px,7vw,96px);padding-bottom:clamp(48px,8vw,104px)}
 .lp2 .hero-copy{max-width:640px}
+.lp2 .hero-visual{margin:0;justify-self:center;width:100%;max-width:520px}
+.lp2 .hero-visual img{display:block;width:100%;height:auto;border-radius:clamp(18px,2.4vw,28px)}
+@media (min-width:900px){
+  .lp2 .hero-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(32px,4vw,64px)}
+  .lp2 .hero-visual{justify-self:end;max-width:540px}
+}
 .lp2 .tag{display:inline-flex;align-items:center;gap:8px;font-family:var(--m);font-size:11px;letter-spacing:.07em;text-transform:uppercase;border:1px solid var(--line);padding:7px 13px;border-radius:999px;background:var(--card);margin-bottom:22px;color:var(--mut)}
 .lp2 .tag i{width:7px;height:7px;border-radius:50%;background:var(--or)}
 .lp2 .hero .lead{margin-top:20px}
@@ -92,9 +95,6 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}
 .lp2 .hero-note{margin-top:28px;font-family:var(--m);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);display:flex;flex-wrap:wrap;gap:8px 18px}
 .lp2 .hero-note li::before{content:"";display:inline-block;width:6px;height:6px;margin-right:8px;border-radius:50%;background:var(--blue-l);vertical-align:middle}
 
-@media (max-width:899px){
-  .lp2 .hero-bg::after{background:linear-gradient(180deg,rgba(243,239,230,.94) 0%,rgba(243,239,230,.86) 60%,rgba(243,239,230,.72) 100%)}
-}
 @media (max-width:560px){
   .lp2 .hero-btns .btn{width:100%}
 }
