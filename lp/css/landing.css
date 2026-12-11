@@ -9,7 +9,7 @@ a:hover{color:var(--or)}
 input,select,button{font:inherit}
 .wrap{max-width:1200px;margin:0 auto;padding:0 20px}
 .hdr{position:sticky;top:0;z-index:10;background:rgba(243,239,230,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--ink)}
-.hdr .wrap{padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.hdr .wrap{padding:8px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
 .logo{font-family:var(--d);font-weight:900;font-stretch:115%;font-size:clamp(18px,4.5vw,22px);letter-spacing:-.02em;text-decoration:none}
 .logo span{color:var(--or)}
 .hdr nav{display:flex;align-items:center;gap:clamp(6px,2vw,12px);font-size:14px}
@@ -129,3 +129,13 @@ body{padding-bottom:84px}
 @keyframes strip-scroll{to{transform:translateX(calc(-1 * var(--shift,0px)))}}
 @media (max-width:560px){.strip{height:44px;font-size:14px}.strip-label{font-size:10.5px;padding-right:12px}.marquee-track li::after{margin:0 20px}}
 @media (prefers-reduced-motion:reduce){.marquee.js .marquee-track{animation:none}.strip .marquee{overflow-x:auto}}
+
+/* Logo lockup, same as the home page: box mark + wordmark + tagline */
+.brand{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);flex:none}
+.brand-mark{height:44px;width:auto;display:block;flex:none}
+.brand-text{display:block}
+.brand .logo{display:block;font-size:22px;line-height:1.1;white-space:nowrap}
+.brand small{display:block;font-size:10px;letter-spacing:.5px;margin-top:3px;color:var(--mut)}
+.ftr .brand-mark{height:34px}
+.ftr .brand .logo{font-size:18px}
+@media (max-width:850px){.brand .logo{font-size:20px}.brand-mark{height:38px}.brand small{display:none}.ftr .brand-mark{height:32px}}

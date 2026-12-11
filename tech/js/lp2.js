@@ -1,4 +1,4 @@
-/* Maalbecho /lp-2/ — small, dependency-free behaviour.
+/* Maalbecho /tech/ — small, dependency-free behaviour.
    Mobile menu · scroll reveal · process timeline · FAQ accordion · sticky CTA · CTA tracking. */
 (function () {
   'use strict';
@@ -6,10 +6,10 @@
   var dl = (w.dataLayer = w.dataLayer || []);
 
   /* CTA tracking — same event shape as the main site (cta_click + cta_location),
-     with a distinct location per CTA so GTM can tell /lp-2/ apart from /lp/. */
+     with a distinct location per CTA so GTM can tell /tech/ apart from /lp/. */
   d.addEventListener('click', function (e) {
     var a = e.target.closest ? e.target.closest('[data-cta]') : null;
-    if (a) dl.push({ event: 'cta_click', cta_location: a.getAttribute('data-cta'), page: 'lp-2' });
+    if (a) dl.push({ event: 'cta_click', cta_location: a.getAttribute('data-cta'), page: 'tech' });
   });
 
   /* Keyboard guard: the third-party Leadzam widget listens for Enter on the whole

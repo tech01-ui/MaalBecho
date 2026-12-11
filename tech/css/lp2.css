@@ -1,5 +1,5 @@
-/* Maalbecho /lp-2/ — technology services landing page.
-   Loaded only by /lp-2/index.html.
+/* Maalbecho /tech/ — technology services landing page.
+   Loaded only by /tech/index.html.
    Palette: cool white + navy (the main site's navy), blue for actions, orange kept as a small accent.
    Text colors are chosen to meet WCAG AA contrast on their backgrounds. */
 
@@ -63,7 +63,7 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}
 
 /* ---------- header (same as /lp/: logo left, one dark pill on the right) ---------- */
 .lp2 .hdr{position:sticky;top:0;z-index:50;background:rgba(243,239,230,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--ink)}
-.lp2 .hdr .wrap{padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.lp2 .hdr .wrap{padding:8px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
 .lp2 .logo{font-family:var(--d);font-weight:900;font-stretch:115%;font-size:clamp(18px,4.5vw,22px);letter-spacing:-.02em;text-decoration:none;color:var(--ink)}
 .lp2 .logo span{color:var(--or)}
 .lp2 .hdr nav{display:flex;align-items:center;gap:clamp(6px,2vw,12px);font-size:14px}
@@ -81,7 +81,7 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}
 /* ---------- hero ---------- */
 .lp2 .hero{position:relative;overflow:hidden;isolation:isolate;background:var(--bg)}
 .lp2 .hero-bg{position:absolute;inset:0;z-index:-1;background:var(--bg)}
-.lp2 .hero-video{display:block;width:100%;height:100%;object-fit:cover;object-position:50% center;transform:scaleX(-1)}
+.lp2 .hero-video{display:block;width:100%;height:100%;object-fit:cover;object-position:50% center}
 .lp2 .hero-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(243,239,230,.97) 0%,rgba(243,239,230,.92) 38%,rgba(243,239,230,.6) 64%,rgba(243,239,230,.28) 100%)}
 .lp2 .hero-grid{display:block;max-width:1200px;padding-top:clamp(56px,8vw,112px);padding-bottom:clamp(64px,9vw,120px)}
 .lp2 .hero-copy{max-width:640px}
@@ -261,6 +261,16 @@ html{scroll-behavior:smooth;scroll-padding-top:72px}
 .lp2 .ftr{margin-top:clamp(48px,7vw,80px);border-top:1px solid var(--ink)}
 .lp2 .ftr .wrap{padding:28px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;font-size:14px;color:#6B665A}
 .lp2 .ftr .logo{font-size:18px;color:var(--ink);text-decoration:none}
+/* Logo lockup, same as the home page: box mark + wordmark + tagline */
+.lp2 .brand{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);flex:none}
+.lp2 .brand-mark{height:44px;width:auto;display:block;flex:none}
+.lp2 .brand-text{display:block}
+.lp2 .brand .logo{display:block;font-size:22px;line-height:1.1;white-space:nowrap}
+.lp2 .brand small{display:block;font-size:10px;letter-spacing:.5px;margin-top:3px;color:var(--mut)}
+.lp2 .ftr .brand-mark{height:34px}
+.lp2 .ftr .brand .logo{font-size:18px}
+@media (max-width:850px){.lp2 .brand .logo{font-size:20px}.lp2 .brand-mark{height:38px}.lp2 .brand small{display:none}.lp2 .ftr .brand-mark{height:32px}}
+@media (max-width:480px){.lp2 .hdr .wrap{gap:10px}.lp2 .brand{gap:8px}.lp2 .brand-mark{height:34px}.lp2 .brand .logo{font-size:18px}.lp2 .hdr nav a.pill{padding:9px 12px;font-size:13px}}
 
 /* mobile sticky CTA */
 .lp2 .sticky-cta{display:none}
